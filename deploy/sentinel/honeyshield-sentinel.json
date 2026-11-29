@@ -106,6 +106,31 @@
               "name": "AttackTechniqueNames",
               "type": "string",
               "description": "MITRE ATT&CK techniques with names."
+            },
+            {
+              "name": "SourceCountry",
+              "type": "string",
+              "description": "Country of the source address (ISO 3166 code), from DB-IP or GeoLite2 data."
+            },
+            {
+              "name": "SourceAsn",
+              "type": "long",
+              "description": "Network (autonomous system number) of the source address."
+            },
+            {
+              "name": "SourceAsOrg",
+              "type": "string",
+              "description": "Owner of that network."
+            },
+            {
+              "name": "SourceHosting",
+              "type": "boolean",
+              "description": "True when the network is a hosting, cloud or VPN-infrastructure provider."
+            },
+            {
+              "name": "SourceTor",
+              "type": "boolean",
+              "description": "True when the address is on the Tor exit list."
             }
           ]
         }
@@ -179,6 +204,26 @@
               {
                 "name": "AttackTechniqueNames",
                 "type": "string"
+              },
+              {
+                "name": "SourceCountry",
+                "type": "string"
+              },
+              {
+                "name": "SourceAsn",
+                "type": "long"
+              },
+              {
+                "name": "SourceAsOrg",
+                "type": "string"
+              },
+              {
+                "name": "SourceHosting",
+                "type": "boolean"
+              },
+              {
+                "name": "SourceTor",
+                "type": "boolean"
               }
             ]
           }

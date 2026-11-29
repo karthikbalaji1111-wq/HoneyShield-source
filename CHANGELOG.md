@@ -3,6 +3,58 @@
 Versions follow [Semantic Versioning](https://semver.org). The Helm chart's `appVersion` and the
 release tag (`vX.Y.Z`) always match; the release workflow refuses a tag that does not.
 
+## 1.6.0 — 2026-11-29
+
+### Added
+* **Source address details (IP enrichment).** Events and alerts say where the source address is:
+  * the country;
+  * the network (ASN) and its owner;
+  * whether it belongs to a hosting, cloud or VPN-infrastructure provider;
+  * whether it is a Tor exit;
+  * whether it is a private address inside your own network.
+
+  Lookups are local, using DB-IP's free country and ASN databases (CC BY 4.0) and the Tor exit
+  list. MaxMind GeoLite2 files can be used instead. With `IP_ENRICHMENT_DOWNLOAD=true` (Helm
+  `ipEnrichment.download`), the alert worker downloads them. Without it, load files with
+  `python -m app.workers.ip_intel_update --from-dir`.
+
+  The details appear in:
+  * the console, both the event list and the event detail;
+  * the API (`source_details`) and the CSV export;
+  * every alert format, including the CEF fields `flexString1` and `flexString2` and new Sentinel
+    columns.
+
+  See `docs/ip-enrichment.md`.
+
+### Changed
+* **Console redesign ("Field report").** The console now reads like an analyst's report:
+  * The Overview opens with a sentence about what happened in the last two weeks, from real figures.
+  * One typeface throughout: Aptos where Windows or Microsoft 365 has installed it, otherwise
+    Figtree, a similar open font bundled with the console (about 30 KB, SIL Open Font License).
+  * Sections are separated by space and thin rules instead of boxes, and big figures are light.
+  * Severity is one warm scale instead of traffic lights. Honey marks only the brand and the current
+    page.
+  * Times read "2 hours ago" or "24 Nov 2026, 15:49", with the exact time on hover and in the event
+    details.
+  * Event sources and decoy types are shown in words, and page descriptions are plainer.
+
+  Dark mode and phone layouts follow the same system. No page, element id or form field changed, and
+  nothing is loaded from another origin.
+
+### Upgrade notes
+* `~/honeyshield/install.sh --upgrade --version 1.6.0` (or `<dir>/install.sh --upgrade --version
+  1.6.0` for an installation made with `--dir`).
+* Migration `20261128_01` adds the table `ip_intel_datasets`. It is a new, empty table, so nothing is
+  locked. The upgrade applies its runtime grants as usual.
+* New dependency: `maxminddb` 3.2.0 (Apache-2.0).
+* If you deployed `deploy/sentinel/honeyshield-sentinel.json`, deploy it again. Until you do, the
+  data collection rule drops the new source columns.
+* Not yet verified outside the test suite:
+  * the Tor exit-list download, which could not be reached from the development network (its
+    format is covered by tests);
+  * an automated accessibility audit (axe) of the redesigned console. It was checked by hand:
+    keyboard focus, contrast, and phone width.
+
 ## 1.5.0 — 2026-11-27
 
 ### Added

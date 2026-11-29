@@ -107,6 +107,9 @@ class Settings(BaseSettings):
     # Cloud canaries (docs/cloud-canaries.md): real AWS access keys that can do nothing, created and
     # watched by the cloud-canary worker. Any use of one is recorded by AWS CloudTrail.
     aws_canary_enabled: bool = False
+    # Source-address details (docs/ip-enrichment.md): the alert worker downloads DB-IP's free country and
+    # ASN databases and the Tor exit list. Off: no outbound requests; load files by hand instead.
+    ip_enrichment_download: bool = False
     aws_canary_access_key_id: Optional[str] = Field(default=None, repr=False)
     aws_canary_secret_access_key: Optional[str] = Field(default=None, repr=False)
     # IAM path of the canary users; the worker's IAM policy is scoped to it. Pick something ordinary:

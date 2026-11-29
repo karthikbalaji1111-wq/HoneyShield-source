@@ -166,6 +166,7 @@ def parse_sentinel(url: str) -> SentinelTarget:
 def sentinel_record(data: dict[str, Any]) -> dict[str, Any]:
     """One row of the HoneyShield_CL table (columns in deploy/sentinel/honeyshield-sentinel.json)."""
     attack = data.get("attack") or []
+    where = data.get("source_details") or {}
     return {
         "TimeGenerated": data.get("triggered_at"),
         "EventId": data.get("event_id"),
@@ -181,6 +182,11 @@ def sentinel_record(data: dict[str, Any]) -> dict[str, Any]:
         "RequestPath": data.get("request_path"),
         "AttackTechniques": ",".join(t["id"] for t in attack),
         "AttackTechniqueNames": "; ".join(f"{t['id']} {t['name']}" for t in attack),
+        "SourceCountry": where.get("country_code"),
+        "SourceAsn": where.get("asn"),
+        "SourceAsOrg": where.get("as_org"),
+        "SourceHosting": where.get("hosting"),
+        "SourceTor": where.get("tor"),
     }
 
 

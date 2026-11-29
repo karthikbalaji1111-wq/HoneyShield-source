@@ -28,6 +28,7 @@ from typing import Any
 
 from app.core import tls
 from app.services.alerting import webhook as _webhook
+from app.services.ip_intel import describe as _describe
 from app.services.alerting.webhook import Resolver, UnsafeWebhookURL, ValidatedTarget, is_public_address
 
 MAX_RECIPIENTS = 10
@@ -142,6 +143,12 @@ def cef_message(data: dict[str, Any]) -> str:
     techniques = ",".join(t["id"] for t in data.get("attack") or [])
     if techniques:
         ext += [("cs6Label", "attackTechniques"), ("cs6", techniques)]
+    where = data.get("source_details") or {}
+    if where.get("country_code"):
+        ext += [("flexString1Label", "sourceCountry"), ("flexString1", where["country_code"])]
+    if where.get("asn"):
+        ext += [("flexString2Label", "sourceNetwork"),
+                ("flexString2", f"AS{where['asn']} {where.get('as_org') or ''}".strip())]
     extension = " ".join(f"{k}={_cef_ext(v)}" for k, v in ext if v not in (None, ""))
     header = "|".join(_cef_header(x) for x in (
         "CEF:0", "HoneyShield", "HoneyShield", "1", f"honeytoken.{data['token_type']}",
@@ -228,6 +235,7 @@ def email_body(data: dict[str, Any]) -> str:
         f"Decoy:           {data.get('token_label') or '-'} ({data.get('decoy_id')})",
         f"Project:         {data.get('project')}",
         f"Source IP:       {data.get('ip_address')}",
+        f"Source network:  {_describe(data.get('source_details')) or '-'}",
         f"Request:         {data.get('http_method') or '-'} {data.get('request_path') or '-'}",
         f"Detection path:  {data.get('source')}",
         f"Triggered at:    {data.get('triggered_at')}",

@@ -29,7 +29,7 @@ The installer starts with a temporary certificate. To get a real one from Let's 
 
 To upgrade later and keep all your data:
 
-~/honeyshield/install.sh --upgrade --version 1.5.0
+~/honeyshield/install.sh --upgrade --version 1.6.0
 
 If you use Kubernetes, there is a Helm chart in deploy/helm/honeyshield and the steps are in docs/kubernetes.md.
 
@@ -58,6 +58,8 @@ HoneyShield records it as an event. Each event has the time, the address it came
 Events cannot be edited or deleted through the app. Each one is chained to the one before it, so if anything is changed later you can tell. A copy of the end of that chain is regularly saved to write-once storage outside the database.
 
 If part of the system is down when bait is touched, the hit is not lost. The front door keeps it and records it once everything is back, with the right time, and only once. I tested this by stopping the API and then the database while sending hits, and every hit came through.
+
+It also tells you where the address is: the country, which network it belongs to, and whether that is a hosting company, a cloud provider or a Tor exit. Addresses from inside your own network are marked as private. This is looked up on your own server from free databases, and no address is ever sent anywhere to be checked. It is off until you turn it on, and docs/ip-enrichment.md explains how.
 
 Then it sends an alert to wherever you set up. That can be a signed webhook, Slack or Teams, email, PagerDuty, Splunk, Microsoft Sentinel, or any SIEM over syslog. Each alert says which MITRE ATT&CK technique the bait points to. Alerts wait in a queue and retry, so if your receiver is down for a while it still gets everything when it comes back.
 
@@ -147,6 +149,7 @@ Everything else is in the docs folder. Some good places to start:
 - docs/honeytoken-deployment-guide.md for where to put bait
 - docs/active-directory-decoys.md for the Active Directory bait
 - docs/alerting-and-outbox.md for alerts, including Splunk and Sentinel
+- docs/ip-enrichment.md for country, network and Tor details on addresses
 - docs/evidence-integrity.md and docs/backup-and-restore.md for evidence and backups
 - docs/security-model.md and docs/threat-model.md for how it is protected
 - docs/industry-readiness.md for an honest look at what is still missing
@@ -157,7 +160,7 @@ If this file and something in docs ever disagree, trust the docs.
 
 ## What I want to add next
 
-- More details about attacker addresses, like location, network owner and reputation.
+- Reputation for attacker addresses, like whether they were seen attacking others before.
 - Help from AI in making sense of what an attacker did across many events.
 - Scheduled reports.
 - Ready-made setups for the big cloud platforms.

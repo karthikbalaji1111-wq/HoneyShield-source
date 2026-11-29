@@ -42,6 +42,7 @@ seccompProfile: { type: RuntimeDefault }
 - { name: CONTROL_PLANE_ALLOWED_CIDRS, value: {{ .Values.controlAllowCidrs | quote }} }
 - { name: DNS_TOKEN_ZONE, value: {{ ternary .Values.dnsDecoys.zone "" .Values.dnsDecoys.enabled | quote }} }
 - { name: AWS_CANARY_ENABLED, value: {{ .Values.cloudCanary.enabled | quote }} }
+- { name: IP_ENRICHMENT_DOWNLOAD, value: {{ .Values.ipEnrichment.download | quote }} }
 - name: POSTGRES_PASSWORD
   valueFrom: { secretKeyRef: { name: {{ .Values.secrets.existingSecret }}, key: POSTGRES_PASSWORD } }
 - name: JWT_SECRET_KEY

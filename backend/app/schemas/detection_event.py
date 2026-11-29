@@ -111,6 +111,10 @@ class DetectionEventResponse(SchemaBase):
     project_domain: str | None = Field(default=None, description="Domain of the project the decoy belongs to.")
     attack: list[AttackTechnique] = Field(default_factory=list, description=(
         "MITRE ATT&CK techniques this kind of decoy hit most likely points to (app/core/attack.py)."))
+    source_details: dict[str, Any] | None = Field(default=None, description=(
+        "Where the source address is, looked up locally when the event is read (docs/ip-enrichment.md): "
+        "scope (public, private, loopback, reserved, unknown) and, for public addresses with reference data "
+        "loaded, country_code, country, asn, as_org, hosting, tor and data (the data versions used)."))
 
 
 class DetectionEventStatisticsResponse(SchemaBase):

@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.services.alerting.webhook import UnsafeWebhookURL
+from app.services.ip_intel import describe
 
 ENDPOINTS = {
     "pagerduty": "https://events.pagerduty.com/v2/enqueue",
@@ -56,6 +57,9 @@ def event(data: dict[str, Any], routing_key: str) -> dict[str, Any]:
         label = data.get("token_label") or data.get("decoy_id")
         summary = (f"HoneyShield {data['severity']}: {data['token_type']} decoy '{label}' in "
                    f"{data['project']} triggered from {data['ip_address']}")
+        where = describe(data.get("source_details"))
+        if where:
+            summary += f" ({where})"
         dedup = f"honeyshield-{data.get('event_id')}"
     details = {k: v for k, v in data.items() if k not in ("triggered_ms",)}
     if data.get("attack"):

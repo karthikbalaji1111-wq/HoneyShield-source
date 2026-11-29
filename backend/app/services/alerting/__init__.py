@@ -23,7 +23,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sqlalchemy import or_, select, text, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 
 from app.core.attack import techniques_for
 from app.models.alerting import AlertDestination, AlertFormat, OutboxEvent, OutboxStatus
@@ -31,6 +31,7 @@ from app.models.detection_event import DetectionEvent
 from app.models.enums import EventSeverity
 from app.models.honey_token import HoneyToken
 from app.services.alerting import channels, pagerduty, siem, webhook
+from app.services.ip_intel import INTEL, describe
 
 logger = logging.getLogger(__name__)
 
@@ -88,6 +89,8 @@ def event_data(event: DetectionEvent, delivery_id: int) -> dict[str, Any]:
         "triggered_at": triggered.isoformat() if triggered else None,
         "triggered_ms": int(triggered.timestamp() * 1000) if triggered else None,
         "attack": [{"id": t["id"], "name": t["name"]} for t in techniques_for(token.token_type.value, event.request_path)],
+        # Looked up when the alert is built, i.e. moments after the event (docs/ip-enrichment.md).
+        "source_details": INTEL.lookup(event.ip_address, object_session(event)),
     }
 
 
@@ -99,7 +102,7 @@ def test_event_data(dest: AlertDestination, delivery_id: int) -> dict[str, Any]:
         "decoy_id": "test", "token_label": "HoneyShield test alert - no decoy was triggered",
         "project": "honeyshield-test", "ip_address": "192.0.2.1", "http_method": "GET",
         "request_path": "/test-alert", "triggered_at": now.isoformat(), "triggered_ms": int(now.timestamp() * 1000),
-        "attack": [],
+        "attack": [], "source_details": {"scope": "reserved"},
     }
 
 
@@ -112,12 +115,17 @@ def build_payload(event: DetectionEvent | None, dest: AlertDestination, delivery
             return {"text": "HoneyShield test alert: this destination is configured correctly. No decoy was triggered."}
         return {"text": (f"HoneyShield {data['severity']} alert: {data['token_type']} decoy "
                          f"'{data['token_label'] or data['decoy_id']}' in {data['project']} triggered from "
-                         f"{data['ip_address']} ({data['source']}) at {data['triggered_at']}. Event #{data['event_id']}."
-                         + _attack_suffix(data))}
+                         f"{data['ip_address']}{_where(data)} ({data['source']}) at {data['triggered_at']}. "
+                         f"Event #{data['event_id']}." + _attack_suffix(data))}
     if dest.format == AlertFormat.PAGERDUTY:
         return pagerduty.event(data, pagerduty.parse_url(dest.url).routing_key)
     kind = "honeyshield.test" if data["source"] == "TEST" else "honeyshield.detection"
     return {"type": kind, "version": 1, "data": data}
+
+
+def _where(data: dict[str, Any]) -> str:
+    text = describe(data.get("source_details"))
+    return f" [{text}]" if text else ""
 
 
 def _attack_suffix(data: dict[str, Any]) -> str:

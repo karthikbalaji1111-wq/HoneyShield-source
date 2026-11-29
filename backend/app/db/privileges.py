@@ -48,6 +48,8 @@ MUTABLE_TABLES: frozenset[str] = frozenset({
     "system_status",
     "passkey_credentials",
     "passkey_challenges",
+    # Public reference data (IP-to-country/network databases, Tor exit list), replaced in place.
+    "ip_intel_datasets",
 })
 
 # Read-only for the runtime (readiness compares the revision).

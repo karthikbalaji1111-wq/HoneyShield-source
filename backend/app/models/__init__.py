@@ -10,6 +10,7 @@ from app.models.detection_event import DetectionEvent
 from app.models.evidence import EvidenceChainAnchor, EvidenceChainHead, EvidenceChainLink
 from app.models.honey_token import HoneyToken
 from app.models.integration import IntegrationCredential
+from app.models.ip_intel import IpIntelDataset
 from app.models.mail_outbox import MailOutbox
 from app.models.passkey import PasskeyChallenge, PasskeyCredential
 from app.models.project import Project
@@ -35,6 +36,7 @@ __all__ = [
     "HoneyToken",
     "ImmutableBaseModel",
     "IntegrationCredential",
+    "IpIntelDataset",
     "MailOutbox",
     "PasskeyChallenge",
     "PasskeyCredential",

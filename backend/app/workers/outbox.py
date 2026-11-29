@@ -36,6 +36,10 @@ def main() -> int:
     signal.signal(signal.SIGINT, _handle)
     logger.info("Alert worker started (batch=%s, poll=%ss)", settings.alert_worker_batch_size,
                 settings.alert_worker_poll_seconds)
+    if settings.ip_enrichment_download:
+        from app.workers import ip_intel_update
+        ip_intel_update.run_in_background(_stop, SessionLocal)
+        logger.info("IP reference data downloads are on (docs/ip-enrichment.md)")
     last_beat = 0.0
     while not _stop.is_set():
         session = SessionLocal()

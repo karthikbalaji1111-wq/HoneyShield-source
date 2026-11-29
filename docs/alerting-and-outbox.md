@@ -56,7 +56,9 @@ Extensions:
   `externalId` (delivery id);
 * `cn1` event id;
 * `cs1` decoy id, `cs2` project, `cs3` decoy label, `cs4` detection source, `cs5` token type;
-* `cs6` MITRE ATT&CK technique ids, comma-separated (left out when the decoy type has none).
+* `cs6` MITRE ATT&CK technique ids, comma-separated (left out when the decoy type has none);
+* `flexString1` (`sourceCountry`) and `flexString2` (`sourceNetwork`, e.g. `AS15169 Google LLC`)
+  when source address details are available ([ip-enrichment.md](ip-enrichment.md)).
 
 Syslog uses facility authpriv; the severity is notice/warning/err/crit by alert severity.
 

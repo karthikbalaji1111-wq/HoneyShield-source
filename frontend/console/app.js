@@ -45,18 +45,37 @@ function busy(delta) {
 
 const EMPTY_ICON_PATHS = ["M12 2.5 20.5 7.5v9L12 21.5l-8.5-5v-9z", "M3.5 7.5 12 12.5l8.5-5M12 12.5v9"];
 
-// Evidence timestamps: unambiguous YYYY-MM-DD HH:MM:SS in the viewer's local time; the hover
-// text carries the UTC offset and the exact ISO value (locale formats confuse day and month).
+// Times read the way people say them: "2 hours ago", "yesterday", "in 25 minutes" within a week,
+// then "24 Nov 2026, 15:49" (a month name, so day and month cannot be confused). The exact local
+// time with seconds, its UTC offset and the ISO value are always on hover, and the event details
+// show the exact time (fmtExact) because that is evidence.
 const pad2 = (n) => String(n).padStart(2, "0");
-function fmtTime(iso) {
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function exactText(d, seconds = true) {
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}` +
+    (seconds ? `:${pad2(d.getSeconds())}` : "");
+}
+function relativeText(d, now = Date.now()) {
+  const secs = Math.round((d - now) / 1000);
+  const future = secs > 0;
+  const a = Math.abs(secs);
+  if (a < 45) return future ? "in a moment" : "just now";
+  const [v, unit] = a < 3600 ? [Math.round(a / 60), "minute"] : a < 86400 ? [Math.round(a / 3600), "hour"] : [Math.round(a / 86400), "day"];
+  if (unit === "day" && v === 1) return future ? "tomorrow" : "yesterday";
+  const span = `${v} ${unit}${v === 1 ? "" : "s"}`;
+  return future ? `in ${span}` : `${span} ago`;
+}
+function fmtTime(iso, opts = {}) {
   if (!iso) return "";
   const d = new Date(iso);
   if (isNaN(d)) return iso;
-  const text = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+  const recent = Math.abs(Date.now() - d) < 7 * 86400 * 1000;
+  const text = opts.exact ? exactText(d) : recent ? relativeText(d) : exactText(d, false);
   const off = -d.getTimezoneOffset();
   const zone = `UTC${off >= 0 ? "+" : "-"}${pad2(Math.floor(Math.abs(off) / 60))}:${pad2(Math.abs(off) % 60)}`;
-  return el("time", { datetime: d.toISOString(), title: `${zone} · ${d.toISOString()}` }, text);
+  return el("time", { datetime: d.toISOString(), title: `${exactText(d)} (${zone}) · ${d.toISOString()}` }, text);
 }
+const fmtExact = (iso) => fmtTime(iso, { exact: true });
 
 function emptyState(title, hint) {
   const NS = "http://www.w3.org/2000/svg";
@@ -799,6 +818,12 @@ const SEVERITIES = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
 
 // Stacked bars per day (HTML, sized through CSSOM so the strict CSP holds). Each bar carries a
 // full text alternative in its title; the panel has an aria-label.
+// "15 Nov" on the first day and where a month starts, then just the day number.
+function dayLabel(date, i) {
+  const [, month, day] = date.split("-").map(Number);
+  return i === 0 || day === 1 ? `${day} ${MONTHS[month - 1]}` : String(day);
+}
+
 function activityChart(days) {
   const max = Math.max(1, ...days.map((d) => d.total));
   const cols = days.map((d, i) => {
@@ -816,7 +841,7 @@ function activityChart(days) {
     return el("div", { class: `col${isToday ? " today" : ""}`, title: label },
       el("div", { class: "col-val" }, d.total ? fmtNum(d.total) : ""),
       el("div", { class: "bar-area" }, stack),
-      el("div", { class: "col-day" }, isToday ? "Today" : d.date.slice(5).replace("-", "/")));
+      el("div", { class: "col-day" }, isToday ? "Today" : dayLabel(d.date, i)));
   });
   return el("div", { class: "bars" }, cols);
 }
@@ -873,6 +898,24 @@ async function loadHealth() {
   ], rows, "No checks yet"));
 }
 
+// The Overview's first line: what happened, in a sentence. Built only from the figures shown below
+// it, never guessed.
+function headline(days, top) {
+  if (!days) return ["Activity could not be loaded just now. The counts below are still current."];
+  const total = days.reduce((a, d) => a + d.total, 0);
+  const critical = days.reduce((a, d) => a + (d.by_severity.CRITICAL || 0), 0);
+  if (!total) return ["All quiet. Nothing has touched your decoys in the last two weeks."];
+  const parts = [`Your decoys were touched ${fmtNum(total)} time${total === 1 ? "" : "s"} in the last two weeks`];
+  if (critical) parts.push(", ", el("em", {}, `${fmtNum(critical)} of them critical`));
+  parts.push(".");
+  const lead = top && top[0];
+  if (lead && lead.total_events > 1) {
+    parts.push(" The most persistent address, ", el("span", { class: "mono" }, lead.ip_address),
+               `, came back ${fmtNum(lead.total_events)} times.`);
+  }
+  return parts;
+}
+
 async function loadOverview() {
   loadHealth();
   // Each part renders on its own: slow analytics (503) must not blank the counters.
@@ -893,11 +936,12 @@ async function loadOverview() {
   const yesterday = days && days.length > 1 ? days[days.length - 2].total : null;
   const score = m ? m.highest_threat_score : null;
   $("#ov-stats").replaceChildren(
-    tile("Total events", s ? n(s.total_events) : "–", "All time"),
-    tile("Today", s ? n(s.today_events) : "–", yesterday === null ? "UTC day" : `Yesterday ${n(yesterday)}`),
-    tile("Source IPs", m ? n(m.distinct_ip_addresses) : "–", "Distinct, last 30 days"),
-    tile("Highest threat score", m ? String(score) : "–",
-         score === null ? "" : score >= 70 ? "High: investigate" : score >= 40 ? "Elevated" : "Low", score >= 70 ? "bad" : ""));
+    tile("events, all time", s ? n(s.total_events) : "–", ""),
+    tile("today", s ? n(s.today_events) : "–", yesterday === null ? "UTC day" : `${n(yesterday)} yesterday`),
+    tile("different addresses", m ? n(m.distinct_ip_addresses) : "–", "last 30 days"),
+    tile("highest threat score", m ? String(score) : "–",
+         score === null ? "" : score >= 70 ? "high: worth a look now" : score >= 40 ? "elevated" : "low", score >= 70 ? "bad" : ""));
+  $("#ov-headline").replaceChildren(...headline(days, ok(top) ? top.value : null));
   if (days) {
     $("#ov-activity").replaceChildren(activityChart(days));
     $("#ov-mix").replaceChildren(...severityMix(days));
@@ -923,12 +967,12 @@ async function loadOverview() {
     return;
   }
   $("#ov-top").replaceChildren(table([
-    { label: "IP address", key: "ip_address", mono: true },
-    { label: "Threat score", render: (r) => scoreMeter(r.threat_score) },
-    { label: "Events", num: true, render: (r) => fmtNum(r.total_events) },
-    { label: "Decoys", num: true, render: (r) => fmtNum(r.distinct_honey_tokens) },
-    { label: "Last seen", render: (r) => fmtTime(r.last_seen) },
-  ], top.value, ["No attackers recorded yet", "Addresses appear here, ranked, once decoys are touched."], {
+    { label: "Address", render: (r) => el("span", { class: "two-line" }, el("span", { class: "mono primary" }, r.ip_address),
+        el("span", { class: "who" }, `${fmtNum(r.total_events)} touch${r.total_events === 1 ? "" : "es"} on ` +
+          `${fmtNum(r.distinct_honey_tokens)} decoy${r.distinct_honey_tokens === 1 ? "" : "s"}`)) },
+    { label: "Threat", render: (r) => scoreMeter(r.threat_score) },
+    { label: "Last seen", num: true, render: (r) => fmtTime(r.last_seen) },
+  ], top.value, ["Nobody has come back yet", "Addresses that touch your decoys are ranked here."], {
     // Pivot: every event from this address, newest first.
     onRow: (r) => showEventsFor(r.ip_address),
     rowLabel: (r) => `${r.ip_address}, threat score ${r.threat_score}: show its events`,
@@ -951,7 +995,7 @@ function connectLive() {
     const li = el("li", {}, badge(data.severity, `sev-${data.severity}`),
                   el("span", { class: "mono" }, data.ip_address),
                   el("span", { class: "feed-time" }, fmtTime(data.triggered_at)),
-                  el("span", { class: "feed-req" }, `${data.http_method} ${data.request_path}  ·  ${data.source}`));
+                  el("span", { class: "feed-req" }, `${data.http_method} ${data.request_path}  ·  ${PROVENANCE[data.source]?.[0] || data.source}`));
     const feed = $("#live");
     const placeholder = feed.querySelector(".feed-empty");
     if (placeholder) placeholder.remove();
@@ -1264,11 +1308,30 @@ function showEventsForDecoy(t) {
   show("events");
 }
 
+// Who asserted an event, in words. The code stays on hover and in exports; the long form explains
+// how far to trust it.
+const PROVENANCE = {
+  PUBLIC_INGEST: ["Seen by HoneyShield", "HoneyShield observed this request itself."],
+  CUSTOMER_HOOK: ["Reported by your app", "Your integration reported it; its address and time are as your system asserted them."],
+  CLOUD_AUDIT: ["AWS CloudTrail", "Read from AWS CloudTrail; address and time are as AWS recorded them."],
+  MANUAL: ["Entered by hand", "A user typed this event in."],
+  LEGACY_UNVERIFIED: ["Before provenance", "Recorded before HoneyShield kept provenance; its origin cannot be established."],
+};
+function provenance(code, long = false) {
+  const [name, detail] = PROVENANCE[code] || [code, ""];
+  return el("span", { class: `prov prov-${code}`, title: `${code}: ${detail}` }, name,
+    long && detail ? el("span", { class: "prov-detail" }, detail) : null);
+}
+
 const EVENT_COLUMNS = [
   { label: "When", render: (e) => fmtTime(e.triggered_at) },
   { label: "Severity", render: (e) => badge(e.severity, `sev-${e.severity}`) },
-  { label: "Source", render: (e) => el("span", { class: `prov prov-${e.source}` }, e.source) },
-  { label: "IP", key: "ip_address", mono: true },
+  { label: "Source", render: (e) => provenance(e.source) },
+  { label: "IP", render: (e) => {
+      const where = whereShort(e.source_details);
+      return el("span", { class: "two-line" }, el("span", { class: "mono primary" }, e.ip_address),
+        where ? el("span", { class: "who" }, where) : null);
+    } },
   { label: "Request", render: (e) => `${e.http_method} ${e.request_path}`, mono: true },
   { label: "Decoy", render: (e) => e.decoy_label || e.decoy_type || "" },
   { label: "User agent", key: "user_agent", mono: true },
@@ -1313,6 +1376,27 @@ function showEventsFor(ip) {
 
 // ------------------------------------------------------------------ event details
 let drawerReturnFocus = null;
+// Where a source address is (docs/ip-enrichment.md): looked up locally, never sent anywhere.
+function whereShort(d) {
+  if (!d) return null;
+  if (d.scope === "private") return "private network";
+  if (d.scope !== "public") return null;
+  const parts = [d.country_code, d.asn ? `AS${d.asn}` : null, d.tor ? "Tor" : d.hosting ? "hosting" : null];
+  return parts.filter(Boolean).join(" · ") || null;
+}
+function whereRows(d) {
+  if (!d) return [];
+  if (d.scope === "private") return [detailRow("Network", "Private network address (inside your network)")];
+  if (d.scope !== "public") return [];
+  const flags = [d.tor ? badge("Tor exit", "warn") : null, d.hosting && !d.tor ? badge("Hosting provider", "info") : null].filter(Boolean);
+  return [
+    detailRow("Country", d.country ? `${d.country} (${d.country_code})` : null),
+    detailRow("Network", d.asn ? el("span", {}, `AS${d.asn} ${d.as_org || ""}`, ...flags.flatMap((b) => [" ", b])) : null),
+    detailRow("Address data", d.data ? el("span", { class: "muted small" }, `${d.data}.`,
+      d.attribution ? [" IP data by ", el("a", { href: "https://db-ip.com", target: "_blank", rel: "noopener noreferrer" }, "DB-IP"),
+                       " (CC BY 4.0)."] : []) : null),
+  ];
+}
 function detailRow(label, value, mono = false) {
   if (value === null || value === undefined || value === "") return null;
   return [el("dt", {}, label), el("dd", { class: mono ? "mono" : "" }, value)];
@@ -1329,14 +1413,15 @@ function openEvent(e, fromRow) {
   $("#event-detail").replaceChildren(
     el("section", { class: "drawer-section" }, el("h3", {}, "What happened"),
       el("dl", { class: "facts" }, [
-        detailRow("When", fmtTime(e.triggered_at)),
+        detailRow("When", fmtExact(e.triggered_at)),
         detailRow("UTC", isNaN(utc) ? e.triggered_at : utc.toISOString(), true),
         detailRow("Source address", e.ip_address, true),
+        ...whereRows(e.source_details),
         detailRow("Request", `${e.http_method} ${e.request_path}`, true),
         detailRow("User agent", e.user_agent, true),
-        detailRow("Provenance", el("span", { class: `prov prov-${e.source}` }, e.source)),
+        detailRow("Seen by", provenance(e.source, true)),
         detailRow("Entered by", e.created_by_user_id ? `user #${e.created_by_user_id}` : null),
-        detailRow("Recorded", fmtTime(e.created_at)),
+        detailRow("Recorded", fmtExact(e.created_at)),
         // A public hit stored well after the edge saw it was captured during a backend outage and replayed.
         detailRow("Recovery", e.source === "PUBLIC_INGEST" && new Date(e.created_at) - new Date(e.triggered_at) > 60000
           ? "Captured by the edge while the backend was unavailable and recorded once it was back; the time above is when the edge saw it."
@@ -1345,7 +1430,7 @@ function openEvent(e, fromRow) {
     el("section", { class: "drawer-section" }, el("h3", {}, "Decoy"),
       el("dl", { class: "facts" }, [
         detailRow("Label", e.decoy_label),
-        detailRow("Type", e.decoy_type),
+        detailRow("Type", e.decoy_type ? el("span", { title: e.decoy_type }, DECOY_TYPES[e.decoy_type] || e.decoy_type) : null),
         detailRow("ATT&CK", (e.attack || []).length ? el("span", { class: "attack" }, ...e.attack.map((t) =>
           el("a", { href: t.url, target: "_blank", rel: "noopener noreferrer", title: t.tactics.join(", ") },
              `${t.id} ${t.name}`))) : null),
@@ -1639,7 +1724,7 @@ function renderVerification(box, r, { title, pendingLabel, pendingKey }) {
     detailRow("Head sequence", fmtNum(r.head_seq)),
     detailRow("Head hash", el("span", { class: "hash-line" }, hash, copy)),
     detailRow(pendingLabel, fmtNum(r[pendingKey] || 0)),
-    detailRow("Checked", fmtTime(checkedAt)),
+    detailRow("Checked", fmtExact(checkedAt)),
   ].flat().filter(Boolean));
   const failures = r.failures && r.failures.length ? [
     el("h3", { class: "verify-sub" }, `Failures (${r.failures.length}${r.failures.length >= 50 ? ", first 50" : ""})`),
@@ -1655,7 +1740,9 @@ function renderVerification(box, r, { title, pendingLabel, pendingKey }) {
     verdict(r.ok, r.ok ? `${title} intact` : `${title} failed verification`,
       r.ok ? "Every link was recomputed from the stored records and matches. Compare the head with your latest exported checkpoint."
            : "The problems found are listed below. Preserve the database and the exported checkpoints before investigating."),
-    el("div", { class: "verify-body" }, facts, ...failures, r.note ? el("p", { class: "hint verify-note" }, r.note) : null));
+    el("div", { class: "verify-body" }, facts, ...failures, r.note ? el("p", { class: "hint verify-note", title: r.note },
+      "This proves the stored records agree with each other. To prove nobody rewrote the whole chain, compare the head " +
+      "sequence and hash above with a checkpoint kept somewhere other than this server.") : null));
 }
 
 async function runVerification(button, box, path, opts) {

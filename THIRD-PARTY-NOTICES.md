@@ -29,6 +29,7 @@ Checked on 2026-11-17 from installed package metadata. A test
 | idna | 3.20 | BSD-3-Clause | https://github.com/kjd/idna |
 | Mako | 1.4.3 | MIT | https://www.makotemplates.org |
 | MarkupSafe | 3.0.4 | BSD-3-Clause | https://github.com/pallets/markupsafe |
+| maxminddb | 3.2.0 | Apache-2.0 | https://github.com/maxmind/MaxMind-DB-Reader-python |
 | psycopg2-binary | 2.9.13 | LGPL-3.0-or-later with exceptions (see below) | https://www.psycopg.org |
 | pycparser | 3.12 | BSD-3-Clause | https://github.com/eliben/pycparser |
 | pydantic | 2.14.3 | MIT | https://github.com/pydantic/pydantic |
@@ -68,10 +69,30 @@ on request the Owner will provide the source for the exact versions in a release
 Redis 7.4 and later are licensed RSALv2/SSPLv1, which restrict offering Redis as part of a service.
 HoneyShield therefore ships Valkey, the BSD-licensed continuation of Redis under the Linux Foundation.
 
+## Reference data (downloaded at run time, not included)
+
+With IP_ENRICHMENT_DOWNLOAD on, the alert worker downloads, and stores in the installation's own
+database:
+
+* DB-IP "IP to Country Lite" and "IP to ASN Lite" (https://db-ip.com), licensed under CC BY 4.0. The
+  console credits "IP data by DB-IP" wherever it shows details drawn from them. Operators who load
+  MaxMind GeoLite2 files instead are bound by MaxMind's GeoLite2 licence.
+* The Tor Project's list of exit addresses (https://check.torproject.org/torbulkexitlist), public
+  data.
+
+None of this data is part of HoneyShield's images or repository.
+
 ## Operator console
 
-The console (`frontend/console`) contains no third-party code, fonts or images: it uses the
-operating system's fonts and is served from the product's own origin.
+The console (`frontend/console`) contains no third-party code or images and is served from the
+product's own origin. It includes one font:
+
+| Font | Version | Licence | Source |
+|---|---|---|---|
+| Figtree (variable, Latin and Latin Extended subsets) | 5.3.0 (@fontsource-variable/figtree) | SIL Open Font License 1.1 (`frontend/console/fonts/OFL.txt`) | https://github.com/erikdkennedy/figtree |
+
+Where Microsoft's Aptos is installed (Windows 11, Microsoft 365), the console uses it instead. Aptos
+is not included or distributed.
 
 ## Development and CI only (not distributed)
 

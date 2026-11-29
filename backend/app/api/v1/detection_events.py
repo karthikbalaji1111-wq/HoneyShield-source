@@ -14,7 +14,10 @@ from app.schemas.detection_event import (
     DetectionEventResponse,
     DetectionEventStatisticsResponse,
 )
+from sqlalchemy.orm import object_session
+
 from app.core.attack import techniques_for
+from app.services.ip_intel import INTEL
 from app.core.redaction import redact, viewer_sees_secrets
 from app.models.enums import EventSeverity
 from app.schemas.error import ErrorResponse
@@ -164,6 +167,7 @@ def _event_view(event, unmasked: bool) -> DetectionEventResponse:
     view.decoy_id, view.decoy_type, view.decoy_label = token.decoy_id, token.token_type.value, token.label
     view.project_domain = token.project.domain if token.project else None
     view.attack = [AttackTechnique(**t) for t in techniques_for(view.decoy_type, event.request_path)]
+    view.source_details = INTEL.lookup(event.ip_address, object_session(event))
     if not unmasked:
         secret = token.token_value
         view.request_path = redact(view.request_path, secret)
@@ -226,6 +230,10 @@ EXPORT_MAX_ROWS = 50_000
 _CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 
+def _flag(value) -> str:
+    return "" if value is None else ("yes" if value else "no")
+
+
 def _csv_safe(value) -> str:
     """Neutralise spreadsheet formula injection (OWASP): attacker-controlled fields such as the
     user agent or request path must never execute when the file is opened in Excel/Sheets."""
@@ -260,7 +268,8 @@ def export_detection_events(
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator="\r\n")
     writer.writerow(["event_id", "triggered_at", "severity", "source", "token_type", "decoy_id", "decoy_label",
-                     "project", "ip_address", "http_method", "request_path", "user_agent", "created_by_user_id"])
+                     "project", "ip_address", "http_method", "request_path", "user_agent", "created_by_user_id",
+                     "source_country", "source_asn", "source_network", "source_hosting", "source_tor"])
     rows, cursor, truncated = 0, None, False
     # The query applies every filter (time range, severity, address) and the keyset cursor, so each
     # page is exactly the next rows to write.
@@ -275,11 +284,14 @@ def export_detection_events(
             triggered = _aware(event.triggered_at)
             token = event.honey_token
             secret = token.token_value
+            where = INTEL.lookup(event.ip_address, service.session) or {}
             writer.writerow([_csv_safe(v) for v in (
                 event.id, triggered.isoformat() if triggered else "", event.severity.value, event.source.value,
                 token.token_type.value, token.decoy_id, token.label, token.project.domain, event.ip_address,
                 event.http_method, redact(event.request_path or "", secret, "{token}"),
-                redact(event.user_agent or "", secret, "{token}"), event.created_by_user_id)])
+                redact(event.user_agent or "", secret, "{token}"), event.created_by_user_id,
+                where.get("country_code"), where.get("asn"), where.get("as_org"),
+                _flag(where.get("hosting")), _flag(where.get("tor")))])
             rows += 1
             if rows >= EXPORT_MAX_ROWS:
                 truncated = True

@@ -10,6 +10,7 @@ h11==0.16.0
 idna==3.20
 Mako==1.4.3
 MarkupSafe==3.0.4
+maxminddb==3.2.0
 psycopg2-binary==2.9.13
 pydantic==2.14.4
 pydantic-settings==2.16.3

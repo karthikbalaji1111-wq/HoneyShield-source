@@ -72,6 +72,9 @@ x-app-env: &app-env
   # service: add dns and/or cloud-canary to COMPOSE_PROFILES in the env file.
   DNS_TOKEN_ZONE: ${DNS_TOKEN_ZONE:-}
   AWS_CANARY_ENABLED: ${AWS_CANARY_ENABLED:-false}
+  # Country, network and Tor details for source addresses (docs/ip-enrichment.md). true: the worker
+  # downloads DB-IP's free databases and the Tor exit list (outbound HTTPS to db-ip.com, torproject.org).
+  IP_ENRICHMENT_DOWNLOAD: ${IP_ENRICHMENT_DOWNLOAD:-false}
 
 # S3 Object Lock bucket for checkpoints and retention archives. Unset bucket: local volumes only.
 x-s3-env: &s3-env

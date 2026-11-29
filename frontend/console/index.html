@@ -31,17 +31,21 @@
   </header>
 
   <nav id="nav" class="sidebar" aria-label="Main" hidden>
+    <div class="nav-brand">
+      <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path class="logo-outer" d="M12 1.8 21 7v10l-9 5.2L3 17V7z"/><path class="logo-inner" d="M12 7.2 16.2 9.6v4.8L12 16.8l-4.2-2.4V9.6z"/></svg>
+      <span class="brand-name">HoneyShield</span>
+    </div>
     <div class="nav-group">
-      <div class="nav-heading">Monitor</div>
+      <div class="nav-heading">Watch</div>
       <button data-view="overview"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg><span>Overview</span></button>
       <button data-view="events"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8h3l2-5 4 10 2-5h3"/></svg><span>Events</span></button>
     </div>
     <div class="nav-group">
-      <div class="nav-heading">Deception</div>
+      <div class="nav-heading">Bait</div>
       <button data-view="tokens"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l5.5 3.2v6.6L8 14.5l-5.5-3.2V4.7z"/><path d="M8 5.2l2.6 1.5v3L8 11.2 5.4 9.7v-3z"/></svg><span>Projects &amp; decoys</span></button>
     </div>
     <div class="nav-group" data-admin>
-      <div class="nav-heading">Administration</div>
+      <div class="nav-heading">Manage</div>
       <button data-view="integrations" data-admin><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 10l4-4M4.5 7.5 3 9a2.5 2.5 0 0 0 3.5 3.5L8 11M11.5 8.5 13 7a2.5 2.5 0 0 0-3.5-3.5L8 5"/></svg><span>Integrations</span></button>
       <button data-view="alerts" data-admin><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 11V7a4 4 0 0 1 8 0v4l1.5 1.5h-11zM6.5 14.2h3"/></svg><span>Alerts</span></button>
       <button data-view="audit" data-admin><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4h8.5M5.5 8h8.5M5.5 12h8.5M2 4h.5M2 8h.5M2 12h.5"/></svg><span>Audit log</span></button>
@@ -64,7 +68,7 @@
           <span class="brand-name">HoneyShield</span>
         </div>
         <h1>Sign in</h1>
-        <p class="sub">Use your operator account.</p>
+        <p class="sub">Welcome back. Sign in to see what your decoys caught.</p>
         <form method="post" id="login-form" class="stack">
           <label>Email <input name="email" type="email" autocomplete="username" required></label>
           <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
@@ -156,11 +160,12 @@
 
     <!-- ============================================================ overview -->
     <section id="view-overview" class="view" hidden>
-      <div class="page-head"><div><h1>Overview</h1><p class="sub">Detection activity across your decoys.</p></div></div>
+      <div class="page-head overview-head"><div><h1>Overview</h1>
+        <p id="ov-headline" class="headline" aria-live="polite">Reading what your decoys caught…</p></div></div>
       <div id="ov-stats" class="tiles"></div>
       <p id="ov-sampled" class="hint" hidden></p>
       <div class="panel">
-        <div class="panel-head"><h2>Detections</h2><span class="panel-meta">Last 14 days · UTC</span></div>
+        <div class="panel-head"><h2>Events per day</h2><span class="panel-meta">Last 14 days, UTC</span></div>
         <div class="activity">
           <div id="ov-activity" class="chart" role="img" aria-label="Detections per day, last 14 days"></div>
           <div id="ov-mix" class="mix"></div>
@@ -172,20 +177,22 @@
       </div>
       <div class="cols">
         <div class="panel">
-          <div class="panel-head"><h2>Top attackers</h2></div>
+          <div class="panel-head"><h2>Who keeps coming back</h2><span class="panel-meta">Last 30 days</span></div>
           <div id="ov-top"></div>
-          <p class="panel-foot">Threat scores are deterministic heuristics over event counts and severity, not machine learning.</p>
+          <p class="panel-foot">The threat score counts how often an address came back, how many decoys it touched and how severe
+            those were. It is a fixed rule, not machine learning.</p>
         </div>
         <div class="panel">
-          <div class="panel-head"><h2>Live feed</h2><span id="live-state" class="badge">offline</span></div>
-          <ul id="live" class="feed"><li class="feed-empty">Waiting for detections…</li></ul>
+          <div class="panel-head"><h2>As it happens</h2><span id="live-state" class="badge">offline</span></div>
+          <ul id="live" class="feed"><li class="feed-empty">Nothing yet. New touches appear here the moment they happen.</li></ul>
         </div>
       </div>
     </section>
 
     <!-- ============================================================ projects & decoys -->
     <section id="view-tokens" class="view" hidden>
-      <div class="page-head"><div><h1>Projects &amp; decoys</h1><p class="sub">Each project is a protected domain. Decoys are planted artifacts that only an intruder would touch.</p></div></div>
+      <div class="page-head"><div><h1>Projects &amp; decoys</h1><p class="sub">A project is something you protect, such as an app or a network. Its decoys are the bait you plant there:
+          things nobody has a reason to touch, so anyone who does is worth knowing about.</p></div></div>
       <div class="panel">
         <div class="panel-head"><h2>Projects</h2></div>
         <form method="post" id="project-form" data-admin class="form-grid">
@@ -234,7 +241,7 @@
 
     <!-- ============================================================ events -->
     <section id="view-events" class="view" hidden>
-      <div class="page-head"><div><h1>Events</h1><p class="sub">Every recorded interaction with a decoy, newest first.</p></div>
+      <div class="page-head"><div><h1>Events</h1><p class="sub">Every time someone touched a decoy, newest first. Click one to see everything recorded about it.</p></div>
         <button id="events-export" class="secondary" type="button">Export CSV</button></div>
       <div class="panel">
         <form method="post" id="events-filter" class="toolbar" role="search" aria-label="Filter events">
@@ -256,16 +263,17 @@
         <div id="events"></div>
         <div class="panel-foot">
           <button id="events-more" class="secondary" hidden>Load older</button>
-          <p class="legend"><strong>Source</strong> PUBLIC_INGEST: observed by HoneyShield · CUSTOMER_HOOK: reported by your
-            integration (IP and time asserted by you) · CLOUD_AUDIT: recorded by AWS CloudTrail · MANUAL: entered by a user ·
-            LEGACY_UNVERIFIED: recorded before provenance existed.</p>
+          <p class="legend"><strong>Source</strong> says who vouches for an event. <em>Seen by HoneyShield</em>: we observed it
+            ourselves. <em>Reported by your app</em>: your integration reported it, with the address and time your system gave.
+            <em>AWS CloudTrail</em>: read from AWS's own log. <em>Entered by hand</em>: a person typed it in.</p>
         </div>
       </div>
     </section>
 
     <!-- ============================================================ integrations -->
     <section id="view-integrations" class="view" hidden>
-      <div class="page-head"><div><h1>Integrations</h1><p class="sub">Report-only credentials for the customer detection hook (API_KEY and FORM_FIELD decoys). The secret is shown once.</p></div></div>
+      <div class="page-head"><div><h1>Integrations</h1><p class="sub">Credentials your own systems use to tell HoneyShield a decoy was used: the hook in your app for fake API keys
+          and form honeypots, and the Active Directory collector. They can only report. Each secret is shown once.</p></div></div>
       <div class="panel">
         <div class="panel-head"><h2>Credentials</h2></div>
         <form method="post" id="integration-form" class="toolbar">
@@ -308,7 +316,7 @@
 
     <!-- ============================================================ audit -->
     <section id="view-audit" class="view" hidden>
-      <div class="page-head"><div><h1>Audit log</h1><p class="sub">Security-relevant actions by users and services.</p></div></div>
+      <div class="page-head"><div><h1>Audit log</h1><p class="sub">Who did what, and when: every security-relevant action by people and by HoneyShield's own services.</p></div></div>
       <div class="panel">
         <form method="post" id="audit-form" class="toolbar" role="search" aria-label="Filter the audit log">
           <select name="event_type" id="audit-type" aria-label="Event type"><option value="">All events</option></select>
@@ -321,8 +329,8 @@
 
     <!-- ============================================================ evidence -->
     <section id="view-evidence" class="view" hidden>
-      <div class="page-head"><div><h1>Evidence</h1><p class="sub">Recomputes the tenant's hash chain from stored events. Compare the head with an exported
-          checkpoint to detect a rewrite by a database administrator.</p></div></div>
+      <div class="page-head"><div><h1>Evidence</h1><p class="sub">Checks that no recorded event was changed or removed, by recomputing the chain that links every event to
+          the one before it. To catch even a database administrator, compare the result with a checkpoint saved elsewhere.</p></div></div>
       <div class="panel">
         <div class="panel-head"><h2>Detection events</h2></div>
         <div class="toolbar">
@@ -366,7 +374,7 @@
 
     <!-- ============================================================ users -->
     <section id="view-users" class="view" hidden>
-      <div class="page-head"><div><h1>Users</h1><p class="sub">Operator accounts in your scope.</p></div>
+      <div class="page-head"><div><h1>Users</h1><p class="sub">The people who can sign in to this console.</p></div>
         <button id="user-add" type="button" aria-expanded="false" aria-controls="user-form">Add user</button></div>
       <div class="panel">
         <form method="post" id="user-form" class="form-grid" hidden>
@@ -413,7 +421,7 @@
 
     <!-- ============================================================ account -->
     <section id="view-account" class="view" hidden>
-      <div class="page-head"><div><h1>Account</h1><p class="sub">Sign-in security for your operator account.</p></div></div>
+      <div class="page-head"><div><h1>Account</h1><p class="sub">How you sign in, and how to keep it safe.</p></div></div>
       <div class="panel narrow">
         <div class="panel-head"><h2>Two-factor authentication</h2></div>
         <div id="mfa-status" class="panel-body stack">

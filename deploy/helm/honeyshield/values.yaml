@@ -4,8 +4,8 @@
 # Published by .github/workflows/release.yml for each version tag (linux/amd64 and linux/arm64, with
 # SBOM and signed provenance). A private registry needs imagePullSecrets (docs/kubernetes.md).
 image:
-  backend: { repository: ghcr.io/karthikbalaji1111-wq/honeyshield-backend, tag: "1.5.0", pullPolicy: IfNotPresent }
-  edge: { repository: ghcr.io/karthikbalaji1111-wq/honeyshield-edge, tag: "1.5.0", pullPolicy: IfNotPresent }
+  backend: { repository: ghcr.io/karthikbalaji1111-wq/honeyshield-backend, tag: "1.6.0", pullPolicy: IfNotPresent }
+  edge: { repository: ghcr.io/karthikbalaji1111-wq/honeyshield-edge, tag: "1.6.0", pullPolicy: IfNotPresent }
   # Valkey: BSD-licensed, Redis-protocol compatible (Redis 7.4+ is RSALv2/SSPLv1). Any Redis-compatible
   # image works; the chart uses the redis-server / redis-cli names both ship.
   redis: { repository: valkey/valkey, tag: "9.0.7-alpine", pullPolicy: IfNotPresent }
@@ -108,6 +108,13 @@ dnsDecoys:
   service: { type: LoadBalancer, annotations: {} }
   spoolSizeLimit: 1Gi
   resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { cpu: 500m, memory: 128Mi } }
+
+ipEnrichment:
+  # Country, network and Tor details for source addresses (docs/ip-enrichment.md). true: the alert
+  # worker downloads DB-IP's free databases monthly and the Tor exit list every six hours (HTTPS to
+  # download.db-ip.com and check.torproject.org, allowed by the workers' egress policy). false: no
+  # downloads; load files with `python -m app.workers.ip_intel_update --from-dir`.
+  download: false
 
 cloudCanary:
   # Real AWS access keys that can do nothing (docs/cloud-canaries.md). The worker's secret key comes
