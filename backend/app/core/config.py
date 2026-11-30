@@ -110,6 +110,10 @@ class Settings(BaseSettings):
     # Source-address details (docs/ip-enrichment.md): the alert worker downloads DB-IP's free country and
     # ASN databases and the Tor exit list. Off: no outbound requests; load files by hand instead.
     ip_enrichment_download: bool = False
+    # Weekly email report (docs/weekly-report.md): sent by the alert worker each Monday at this hour
+    # (UTC) for the week just ended, to every tenant user who has not turned it off. Needs SMTP_HOST.
+    weekly_report_enabled: bool = True
+    weekly_report_hour_utc: int = Field(default=7, ge=0, le=23)
     aws_canary_access_key_id: Optional[str] = Field(default=None, repr=False)
     aws_canary_secret_access_key: Optional[str] = Field(default=None, repr=False)
     # IAM path of the canary users; the worker's IAM policy is scoped to it. Pick something ordinary:

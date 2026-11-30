@@ -229,7 +229,7 @@ function show(view) {
   });
   const loaders = { overview: loadOverview, tokens: loadProjects, events: () => loadEvents(true),
                     integrations: loadIntegrations, alerts: loadAlerts, audit: () => loadAudit(true),
-                    evidence: fillTenantSelects, tenants: loadTenants, users: loadUsers, account: () => Promise.all([renderMfaStatus(), loadPasskeys(), loadKeys()]) };
+                    evidence: fillTenantSelects, tenants: loadTenants, users: loadUsers, account: () => Promise.all([renderMfaStatus(), loadPasskeys(), loadKeys(), loadWeekly()]) };
   if (loaders[view]) loaders[view]().catch(() => {});
   try { sessionStorage.setItem("hs_view", view); } catch {}
 }
@@ -1631,6 +1631,7 @@ const AUDIT_TYPES = [
   ["Access", { AUTHORIZATION_DENIED: "Permission denied", TENANT_ACCESS_DENIED: "Cross-tenant access denied",
     USER_CREATED: "User created", USER_ACTIVATED: "User reactivated", USER_DEACTIVATED: "User deactivated",
     ROLE_CHANGED: "Role changed", API_KEY_CREATED: "API key created", API_KEY_REVOKED: "API key revoked",
+    WEEKLY_REPORT_PREFERENCE_CHANGED: "Weekly report turned on or off",
     SYSTEM_ADMIN_BOOTSTRAPPED: "First system admin created" }],
   ["Decoys and events", { PROJECT_CREATED: "Project created", PROJECT_DELETED: "Project deleted",
     HONEY_TOKEN_CREATED: "Decoy created", HONEY_TOKEN_GENERATED: "Decoy generated", HONEY_TOKEN_ROTATED: "Decoy rotated",
@@ -1791,6 +1792,49 @@ $("#events-export").addEventListener("click", async () => {
 
 // ------------------------------------------------------------------ API keys
 function when(iso) { return iso ? fmtTime(iso) : el("span", { class: "muted" }, "Never"); }
+
+// Weekly email report: your own subscription, a preview, and (admins) the tenant's send history.
+const REPORT_STATUS = { SENT: ["Sent", "ok"], PENDING: ["Waiting to send", "info"], SKIPPED: ["Nobody to send to", ""],
+                        FAILED: ["Failed", "bad"], EXPIRED: ["Not sent in time", "warn"] };
+async function loadWeekly() {
+  const panel = $("#weekly-panel");
+  if (isSysAdmin() || !state.me || !state.me.tenant_id) { panel.hidden = true; return; }
+  let sub;
+  try { sub = await api("GET", "/api/v1/reports/weekly/subscription"); } catch { panel.hidden = true; return; }
+  panel.hidden = false;
+  $("#weekly-state").replaceChildren(badge(sub.enabled ? "On" : "Off", sub.enabled ? "ok" : ""));
+  $("#weekly-text").textContent = !sub.delivery_on
+    ? "A short summary of what your decoys caught each week. This installation does not send email yet (no mail relay is set up), so you can only preview it."
+    : sub.enabled ? `A short summary of what your decoys caught, sent to you ${sub.schedule}.`
+    : `You do not receive it. Turn it on to get a short summary ${sub.schedule}.`;
+  const toggle = $("#weekly-toggle");
+  toggle.textContent = sub.enabled ? "Turn off" : "Turn on";
+  toggle.onclick = async () => {
+    try {
+      await api("PUT", "/api/v1/reports/weekly/subscription", { enabled: !sub.enabled });
+      status(sub.enabled ? "You will no longer get the weekly report." : "You will get the weekly report.");
+      await loadWeekly();
+    } catch {}
+  };
+  $("#weekly-preview").onclick = async () => {
+    const box = $("#weekly-preview-box");
+    try {
+      const r = await api("GET", "/api/v1/reports/weekly/preview");
+      box.textContent = `Subject: ${r.subject}\n\n${r.text}`;
+      box.hidden = false;
+    } catch {}
+  };
+  if (!isAdmin()) { $("#weekly-history").replaceChildren(); return; }
+  let rows = [];
+  try { rows = await api("GET", "/api/v1/reports/weekly/history"); } catch {}
+  $("#weekly-history").replaceChildren(rows.length ? el("div", { class: "subsection" }, el("h3", {}, "Sent to your team"),
+    table([
+      { label: "Week", render: (r) => r.week_start },
+      { label: "Status", render: (r) => badge(...(REPORT_STATUS[r.status] || [r.status, ""])) },
+      { label: "People", num: true, render: (r) => fmtNum(r.recipients) },
+      { label: "Sent", render: (r) => (r.sent_at ? fmtTime(r.sent_at) : el("span", { class: "muted" }, r.last_error || "–")) },
+    ], rows)) : "");
+}
 
 async function loadKeys() {
   const keys = await api("GET", "/api/v1/api-keys");

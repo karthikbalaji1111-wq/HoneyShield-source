@@ -3,6 +3,35 @@
 Versions follow [Semantic Versioning](https://semver.org). The Helm chart's `appVersion` and the
 release tag (`vX.Y.Z`) always match; the release workflow refuses a tag that does not.
 
+## 1.7.0 — 2026-11-30
+
+### Added
+* **Weekly email report.** Every Monday (07:00 UTC by default), each tenant user gets a plain-English
+  summary of the week just ended. It covers:
+  * what happened, compared with the week before;
+  * the figures;
+  * who came most, with country and network;
+  * which bait was taken;
+  * anything worth checking, such as failed alert deliveries or no alert destination.
+
+  Each person can turn it off or preview it under Account, and admins see the send history. The
+  report is sent once per tenant and week by the alert worker, through the SMTP relay. See
+  `docs/weekly-report.md`.
+
+### Fixed
+* **Console accessibility:** small grey text in the redesigned console (sidebar section names, chart
+  labels, table headers) was below the WCAG AA contrast of 4.5:1, and is now 5.0:1 or better in both
+  themes. An axe-core audit now finds 0 violations on every view, in light and dark mode and at phone
+  width.
+
+### Upgrade notes
+* `~/honeyshield/install.sh --upgrade --version 1.7.0` (or `<dir>/install.sh --upgrade --version
+  1.7.0` for an installation made with `--dir`).
+* Migration `20261129_01` adds `users.weekly_report` (default on) and the table `weekly_reports`.
+  Both are online: adding the column changes only metadata, and the new table is empty.
+* New settings `WEEKLY_REPORT_ENABLED` (default `true`) and `WEEKLY_REPORT_HOUR_UTC` (default `7`).
+  Helm: `weeklyReport.enabled` and `weeklyReport.hourUtc`. Nothing is sent without `SMTP_HOST`.
+
 ## 1.6.0 — 2026-11-29
 
 ### Added

@@ -18,6 +18,7 @@ from app.models.sso import SsoLoginCode
 from app.models.system_status import SystemStatus
 from app.models.tenant import Tenant, TenantDailyEventCount, TenantEventCount
 from app.models.user import User
+from app.models.weekly_report import WeeklyReport
 
 __all__ = [
     "AlertDestination",
@@ -47,4 +48,5 @@ __all__ = [
     "TenantEventCount",
     "TenantDailyEventCount",
     "User",
+    "WeeklyReport",
 ]

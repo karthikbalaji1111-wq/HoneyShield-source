@@ -42,6 +42,8 @@ class User(BaseModel):
     # passkey_credentials so every token check can see it without another query.
     passkey_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False,
                                                   server_default=text("false"))
+    # Receives the weekly email report (app/services/weekly_report.py); each user can turn it off.
+    weekly_report: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
 
     @property
     def has_second_factor(self) -> bool:

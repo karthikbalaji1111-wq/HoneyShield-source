@@ -17,7 +17,7 @@ This page records the design decisions so changes stay consistent.
 ## Tokens (all in `app.css` `:root`, redefined for dark mode)
 
 * **Paper and ink:** a white page (`--canvas`), near-black ink (`--ink #16171a`), greys for secondary
-  text, hairlines (`--line #ececef`). Dark mode is the same report on `#111214`.
+  text that all meet 4.5:1 even at 11 px (`--muted #5f6068`, `--faint #6e6f77`), hairlines (`--line #ececef`). Dark mode is the same report on `#111214`.
 * **Honey** (`--honey`) marks the brand and *where you are* (a dot beside the current page, the busy
   bar, the toast). Nothing else. Links and selection use a deep honey brown (`--accent`) that reads as
   text.
@@ -84,21 +84,27 @@ HTML sink (`innerHTML`, `insertAdjacentHTML`, `document.write`, `eval`), if the 
 reach a URL or `localStorage`, or if a colour token lacks a dark-mode value. It also scans the backend: every audit event type it
 records must be in the console's audit filter, and every chain-failure kind must have an explanation.
 
-## Accessibility audit (axe-core 4.14.1, 2026-11-18)
+## Accessibility audit (axe-core 4.14.0, 2026-11-29)
 
-The audit below was run on the previous design. The 2026-11-29 redesign kept the markup, labels,
-landmarks and focus order and was checked by hand (keyboard focus rings, contrast of the new text
-colours, no sideways scroll at 375 px), but axe has not been run on it again yet.
+WCAG 2.0, 2.1 and 2.2 A and AA plus axe best practices, run in the browser against every signed-in
+view in light and dark themes:
+* Overview, Events, the event details panel, Projects & decoys with a project's decoys open,
+  Integrations, Alerts, Audit log, Evidence (with a verification shown), Users, and Account (with the
+  weekly report preview open);
+* at 1366 px, and the main views at 375 px;
+* and the sign-in page in both themes.
 
+The first run on the redesign found two serious problems, both now fixed:
+* **Contrast:** small grey text was below 4.5:1 (the sidebar section names, the chart's day labels
+  and counts, table column headers). The small-text grey (`--faint`, `--frame-muted`) is now `#6e6f77`
+  (5.0:1 on white, at least 4.59:1 on tinted bands) and `#8a8b94` in dark mode (5.5:1). Hierarchy now
+  comes from size, weight and capitals rather than paler text.
+* **Keyboard access:** the weekly report preview scrolled without being focusable. It now takes focus
+  and has a label.
 
-WCAG 2.0/2.1/2.2 A and AA plus axe best practices, run in the browser against every signed-in view
-(with the event panel open, the add-user form open and an evidence verification shown), in light and
-dark themes, at 1360 px and 390 px, and on the sign-in and forgot-password pages. Found and fixed: a
-*serious* label-in-name failure (WCAG 2.5.3: a decoy's "last triggered" link and a delivery's event
-link were announced with words that were not their visible text), empty headers on action columns,
-and the event panel using `role="dialog"` on an `<aside>`. Result after the fixes: **0 violations**
-in every view and theme, no horizontal page scroll at phone width. axe checks only what can be
-tested automatically; a screen-reader walkthrough is still worth doing before a public launch.
+**Result after the fixes: 0 violations in every view, both themes, desktop and phone, and no sideways
+scroll at 375 px.** axe checks only what can be tested automatically; a screen-reader walkthrough by
+a person is still worth doing before a public launch.
 
 ## Avoided on purpose
 

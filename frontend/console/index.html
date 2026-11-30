@@ -474,6 +474,18 @@
           <div><button type="submit">Change password</button></div>
         </form>
       </div>
+      <div class="panel narrow" id="weekly-panel" hidden>
+        <div class="panel-head"><h2>Weekly report</h2><span id="weekly-state"></span></div>
+        <div class="panel-body stack">
+          <p id="weekly-text" class="hint"></p>
+          <div class="row-actions-left">
+            <button id="weekly-toggle" type="button" class="secondary">Turn off</button>
+            <button id="weekly-preview" type="button" class="link">Preview last week's report</button>
+          </div>
+          <pre id="weekly-preview-box" class="code report-preview" tabindex="0" aria-label="Preview of last week's report" hidden></pre>
+          <div id="weekly-history"></div>
+        </div>
+      </div>
       <div class="panel">
         <div class="panel-head"><h2>API keys</h2></div>
         <p class="panel-text">For scripts, CI pipelines and SIEM pull jobs. A key acts as you (your role and tenant), never

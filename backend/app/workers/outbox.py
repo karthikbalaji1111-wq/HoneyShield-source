@@ -56,6 +56,10 @@ def main() -> int:
             if mail:
                 logger.info("Account mail processed: %s", mail)
                 results = {**results, **{f"mail_{k}": v for k, v in mail.items()}}
+            from app.services import weekly_report
+            reports = weekly_report.run_once(session)
+            if reports:
+                logger.info("Weekly reports processed: %s", reports)
         except Exception:
             logger.exception("Alert worker iteration failed; retrying")
             try:

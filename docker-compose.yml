@@ -75,6 +75,9 @@ x-app-env: &app-env
   # Country, network and Tor details for source addresses (docs/ip-enrichment.md). true: the worker
   # downloads DB-IP's free databases and the Tor exit list (outbound HTTPS to db-ip.com, torproject.org).
   IP_ENRICHMENT_DOWNLOAD: ${IP_ENRICHMENT_DOWNLOAD:-false}
+  # Weekly email report to tenant users, Mondays at this hour UTC (docs/weekly-report.md). Needs SMTP.
+  WEEKLY_REPORT_ENABLED: ${WEEKLY_REPORT_ENABLED:-true}
+  WEEKLY_REPORT_HOUR_UTC: ${WEEKLY_REPORT_HOUR_UTC:-7}
 
 # S3 Object Lock bucket for checkpoints and retention archives. Unset bucket: local volumes only.
 x-s3-env: &s3-env

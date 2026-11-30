@@ -9,6 +9,7 @@ from app.api.v1.detection_events import router as detection_event_router
 from app.api.v1.events_stream import router as events_stream_router
 from app.api.v1.evidence import router as evidence_router
 from app.api.v1.health import router as health_router
+from app.api.v1.reports import router as reports_router
 from app.api.v1.system import router as system_router
 from app.api.v1.users import router as user_router
 
@@ -33,3 +34,4 @@ api_router.include_router(evidence_router)
 api_router.include_router(audit_log_router)
 api_router.include_router(api_key_router)
 api_router.include_router(system_router)
+api_router.include_router(reports_router)

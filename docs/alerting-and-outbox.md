@@ -185,6 +185,13 @@ Syslog destinations follow the same rules (port 6514 for TLS; plain `syslog+tcp:
 only with the development flag). Email recipients are validated, and header injection (CR/LF,
 `?cc=` parameters) is refused. The SMTP relay itself is operator configuration, not tenant input.
 
+**Receivers with a private certificate authority** (an in-house SIEM, mail relay or webhook
+receiver): TLS is always verified. Mount a CA bundle into the worker and set `SSL_CERT_FILE` to it.
+The bundle is the system bundle plus your CA, for example the image's
+`/etc/ssl/certs/ca-certificates.crt` with your CA's PEM appended. Every outgoing connection (webhooks,
+Splunk, Sentinel, syslog, SMTP) then trusts it. The 2026-11-29 audit delivered webhook and email
+alerts this way.
+
 **Self-hosted receivers on private networks:** set `ALERT_ALLOWED_PRIVATE_CIDRS` (for example
 `10.20.0.0/16`). Addresses inside those networks are accepted. Loopback, link-local (cloud
 metadata), multicast and unspecified addresses are refused even if listed. Leave it empty on a

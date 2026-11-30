@@ -50,6 +50,8 @@ MUTABLE_TABLES: frozenset[str] = frozenset({
     "passkey_challenges",
     # Public reference data (IP-to-country/network databases, Tor exit list), replaced in place.
     "ip_intel_datasets",
+    # One row per tenant per week: the weekly report's send marker and delivery record.
+    "weekly_reports",
 })
 
 # Read-only for the runtime (readiness compares the revision).
