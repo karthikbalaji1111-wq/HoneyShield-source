@@ -36,6 +36,13 @@ log_format hs_capture escape=json '{"request_id":"$request_id","time":$msec,"rem
     '"method":"$request_method","uri":"$uri","user_agent":"$http_user_agent","referer":"$http_referer",'
     '"accept":"$http_accept","accept_language":"$http_accept_language","upstream_status":"$upstream_status"}';
 
+# Always empty. Used only in the spool path when HS_SPOOL_OPEN_PER_WRITE is true: a path with a variable
+# makes nginx open the spool for each write instead of holding it open, so the replay worker can
+# rotate it safely (the Helm chart, where the spool is on a persistent volume).
+map $host $hs_spool_tag {
+    default "";
+}
+
 map $http_upgrade $connection_upgrade {
     default upgrade;
     ''      close;
@@ -133,12 +140,16 @@ server {
     }
 
     location @hs_capture_204 {
-        access_log /var/spool/honeyshield/ingest.jsonl hs_capture;
+        # nginx writes a log whose path has a variable only if the root directory exists.
+        root /var/spool/honeyshield;
+        access_log ${HS_SPOOL_LOG} hs_capture;
         return 204;
     }
 
     location @hs_capture_gif {
-        access_log /var/spool/honeyshield/ingest.jsonl hs_capture;
+        # nginx writes a log whose path has a variable only if the root directory exists.
+        root /var/spool/honeyshield;
+        access_log ${HS_SPOOL_LOG} hs_capture;
         # the same 43-byte transparent GIF the backend returns
         empty_gif;
     }

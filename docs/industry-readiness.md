@@ -81,9 +81,11 @@ Measured:
 
 What can still lose a hit, stated plainly:
 
-- The machine itself is lost (Compose, single host) or an edge pod is deleted while its spool still
-  holds hits that have not been replayed (Kubernetes; the spool lives in the pod). Normal outages do
-  not cause this; deleting edge pods during an outage does. The runbook says not to.
+- The machine itself is lost (Compose, single host), or on Kubernetes the volume holding an edge
+  pod's spool is lost before it has been replayed. Since 1.8.0 each edge pod keeps its spool on its
+  own PersistentVolumeClaim, so deleting, evicting or moving edge pods during an outage loses nothing
+  (tested on k3s: 40 of 40). With node-local storage, losing the node loses that volume; use
+  network-attached storage (docs/kubernetes.md).
 - A single address sending more than the edge allows (20 per second with a burst of 40, configurable)
   gets 429 answers for the excess. By then that address has been recorded many times; floods are
   summarised on purpose so they cannot fill the database.
@@ -100,7 +102,7 @@ What can still lose a hit, stated plainly:
 
 | Area | Where it stands | Evidence | What is missing |
 |---|---|---|---|
-| Detection reliability | Strong | outage tests above; the suite; 60 + 22 end-to-end checks | Spool loss on host or pod loss (see above) |
+| Detection reliability | Strong | outage tests above, including edge and DNS pods deleted mid-outage on Kubernetes; the suite; 60 + 22 end-to-end checks | Spool loss if the host (Compose) or the spool's volume (Kubernetes) is lost |
 | Detection breadth | Broad | nine decoy types, from hidden URLs to Active Directory accounts and real AWS keys; country, network and Tor details | Proof on real customer systems: AD decoys on a real domain controller, AWS keys against a real account, DNS decoys on a real delegated zone |
 | Evidence integrity | Strong | per-tenant hash chains, sealed audit chain, write-once (S3 Object Lock) checkpoints, application role cannot alter evidence; restore drill re-verifies every chain | Independent review of the design |
 | Alerting and SIEM | Strong | signed webhook, email and Splunk HEC delivered end to end to real receivers; Sentinel, PagerDuty and syslog/CEF tested against simulated or local receivers; weekly report | A trial against a real Sentinel workspace and a real PagerDuty account. A private CA for self-hosted receivers works through the standard `SSL_CERT_FILE`, documented in alerting-and-outbox.md |
@@ -155,8 +157,9 @@ For larger companies:
 For a hosted service run by you:
 
 10. Per-tenant quotas, sign-up and billing, a status page, and an on-call rota.
-11. A replicated spool or an edge on durable storage, so even losing an edge node mid-outage loses
-    nothing.
+
+Done since this audit: the Kubernetes edge keeps its spool on durable storage (1.8.0), so a pod
+deleted mid-outage loses nothing. Losing the storage itself is the remaining case.
 
 
 ## How this was checked

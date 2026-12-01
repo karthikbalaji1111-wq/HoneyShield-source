@@ -29,7 +29,7 @@ The installer starts with a temporary certificate. To get a real one from Let's 
 
 To upgrade later and keep all your data:
 
-~/honeyshield/install.sh --upgrade --version 1.7.0
+~/honeyshield/install.sh --upgrade --version 1.8.0
 
 If you use Kubernetes, there is a Helm chart in deploy/helm/honeyshield and the steps are in docs/kubernetes.md.
 

@@ -121,12 +121,64 @@ helm upgrade hs deploy/helm/honeyshield -n honeyshield --reset-then-reuse-values
 
 ## Decoy hits during an outage
 
-Each edge pod runs nginx and an `ingest-replay` sidecar sharing an `emptyDir` spool. If the backend
-Service has no ready pod, or the database is down, nginx still answers decoy hits and spools them;
-the sidecar replays them to the backend Service once it is ready. Verified on k3s with the API scaled
-to zero: 20 of 20 hits recovered, none twice. The spool survives container restarts but not pod
-deletion, so during an outage let the edge pods be (no rollout, no drain) until the sidecar logs show
-the spool has drained.
+Each edge pod runs nginx and an `ingest-replay` sidecar sharing a spool. If the backend Service has no
+ready pod, or the database is down, nginx still answers decoy hits and spools them; the sidecar replays
+them to the backend Service once it is ready, with the time the edge saw them, and each hit is stored
+once.
+
+Since 1.8.0 the spool is on a volume (`edge.spool.persistent`, on by default). The edge is a
+StatefulSet, and each pod has its own PersistentVolumeClaim (`spool-hs-edge-0`, `spool-hs-edge-1`,
+...). A pod that is deleted, evicted or moved during an outage comes back with the same name and the
+same volume, and its sidecar replays what was waiting. The DNS listener (`dnsDecoys`) works the same
+way with `dnsDecoys.spool.persistent`.
+
+* **Storage.** Leave `edge.spool.storageClass` empty for the cluster default, or name one. Use
+  network-attached storage (EBS, Persistent Disk, Azure Disk, Ceph). Node-local storage such as
+  `local-path` keeps the hits only while that node exists.
+* **Size.** About 1 KB per hit; `edge.spool.size` (2Gi) holds about 2 million. Once a spool has been
+  replayed and is at least `edge.spool.rotateBytes` (1 MiB), the sidecar renames it, reads it once
+  more and deletes it, so the volume does not fill up over months. nginx opens the spool for each
+  write in this mode (`HS_SPOOL_OPEN_PER_WRITE`), so the rename can never lose a hit.
+* **Volumes are kept.** Deleting a pod, scaling down or uninstalling does not delete its claim
+  (`persistentVolumeClaimRetentionPolicy: Retain`). If you scale the edge down during an outage, hits
+  waiting in the removed pod's volume are sent when you scale back up. After an uninstall, delete
+  the claims yourself once you no longer need them:
+  `kubectl -n honeyshield delete pvc -l 'app.kubernetes.io/component in (edge,dns)'`.
+* **A failed node.** Kubernetes recreates a StatefulSet pod from an unreachable node only once that
+  node is removed (or marked `node.kubernetes.io/out-of-service`). The other edge pods keep serving
+  meanwhile, and the hits in that pod's volume wait until it comes back.
+* **`edge.spool.persistent: false`** keeps the emptyDir edge from 1.7.x (a Deployment). Its spool is
+  lost if the pod is deleted before the sidecar has drained it.
+
+### Upgrading from 1.7.x
+
+The edge changes from a Deployment to a StatefulSet. Upgrade while the backend is healthy, so the old
+spools are empty. A plain `helm upgrade` works: the old pods keep serving for 10 seconds while they
+stop. If your volumes take longer than that to provision, do it in two steps so the old edge keeps
+serving until the new one is ready:
+
+```bash
+helm upgrade hs deploy/helm/honeyshield -n honeyshield --reset-then-reuse-values --set edge.spool.keepDeployment=true --wait
+helm upgrade hs deploy/helm/honeyshield -n honeyshield --reset-then-reuse-values --set edge.spool.keepDeployment=false --wait
+```
+
+### Tested on k3s (1 December 2026)
+
+Kubernetes 1.31 (k3s), the restricted Pod Security Standard, the chart's NetworkPolicies, two edge
+pods on `local-path` volumes.
+
+| Test | Result |
+|---|---|
+| API scaled to 0, 20 hits sent to each edge pod, both edge pods deleted, API back | 40 of 40 recorded, 0 duplicates, original times |
+| After rotation, a second outage with one edge pod deleted | 20 of 20 recorded, 0 duplicates |
+| DNS listener: API at 0, 8 lookups, DNS pod deleted, API back | 8 of 8 recorded |
+| Rolling update of the edge StatefulSet under steady traffic | 588 requests, 0 failed |
+| Upgrade from the emptyDir Deployment, two steps, under steady traffic | 0 failed requests in either step |
+| The same upgrade in one step | 0 failed requests |
+| Replayed spools on both pods | rotated and deleted; nginx started a new file at the next outage |
+
+"Failed" means a connection error or a 5xx. Some of these requests were rate-limited (429) on
+purpose, because they all came from one address.
 
 ## Security posture of the chart
 

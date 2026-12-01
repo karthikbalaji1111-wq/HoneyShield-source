@@ -101,6 +101,84 @@ def test_a_malformed_line_is_skipped_not_fatal(tmp_path, backend):
     assert ingest_replay.run_once(str(spool), str(state), backend.url, KEY) == 2
 
 
+def _age(path, seconds_ago: float, now: float) -> None:
+    import os
+    os.utime(path, (now - seconds_ago, now - seconds_ago))
+
+
+NOW = 1_900_000_000.0
+
+
+def test_without_rotation_the_spool_is_never_renamed(tmp_path, backend):
+    spool, state = tmp_path / "ingest.jsonl", tmp_path / "state.json"
+    spool.write_bytes(_line(1))
+    _age(spool, 3600, NOW)
+    assert ingest_replay.run_once(str(spool), str(state), backend.url, KEY, now=NOW) == 1
+    assert spool.exists() and not (tmp_path / "ingest.jsonl.replaying").exists()
+
+
+def test_a_replayed_quiet_spool_is_rotated_then_removed_without_losing_a_late_write(tmp_path, backend):
+    spool, state = tmp_path / "ingest.jsonl", tmp_path / "state.json"
+    rotated = tmp_path / "ingest.jsonl.replaying"
+    spool.write_bytes(_line(1) + _line(2))
+    _age(spool, 60, NOW)
+    assert ingest_replay.run_once(str(spool), str(state), backend.url, KEY, rotate_bytes=1, now=NOW) == 2
+    assert rotated.exists() and not spool.exists()            # replayed, quiet: rotated
+    # A write that opened the file just before the rename lands in the rotated file.
+    with rotated.open("ab") as fh:
+        fh.write(_line(3))
+    _age(rotated, 1, NOW)
+    # Meanwhile nginx creates a new spool for the next hit.
+    spool.write_bytes(_line(4))
+    _age(spool, 1, NOW)                                       # just written: not rotated yet
+    assert ingest_replay.run_once(str(spool), str(state), backend.url, KEY, rotate_bytes=1, now=NOW) == 1
+    assert rotated.exists()                                   # inside the grace period: kept
+    _age(rotated, ingest_replay.ROTATE_GRACE + 1, NOW)
+    assert ingest_replay.run_once(str(spool), str(state), backend.url, KEY, rotate_bytes=1, now=NOW) == 1
+    assert not rotated.exists()
+    assert [e["uri"] for e in backend.received] == ["/t/decoy-1", "/t/decoy-2", "/t/decoy-3", "/t/decoy-4"]
+
+
+def test_nothing_is_rotated_while_the_backend_is_down_or_hits_are_still_arriving(tmp_path, backend):
+    spool, state = tmp_path / "ingest.jsonl", tmp_path / "state.json"
+    spool.write_bytes(_line(1))
+    _age(spool, 60, NOW)
+    backend.fail = True
+    with pytest.raises(urllib.error.HTTPError):
+        ingest_replay.run_once(str(spool), str(state), backend.url, KEY, rotate_bytes=1, now=NOW)
+    assert spool.exists()
+    backend.fail = False
+    _age(spool, 5, NOW)                                       # written 5 s ago: not quiet yet
+    assert ingest_replay.run_once(str(spool), str(state), backend.url, KEY, rotate_bytes=1, now=NOW) == 1
+    assert spool.exists()
+    small = 10 * len(_line(1))                                # below the threshold: kept as it is
+    _age(spool, 60, NOW)
+    assert ingest_replay.run_once(str(spool), str(state), backend.url, KEY, rotate_bytes=small, now=NOW) == 0
+    assert spool.exists()
+
+
+def test_a_rotated_spool_survives_a_backend_outage_and_a_restart(tmp_path, backend):
+    spool, state = tmp_path / "ingest.jsonl", tmp_path / "state.json"
+    rotated = tmp_path / "ingest.jsonl.replaying"
+    spool.write_bytes(_line(1))
+    _age(spool, 60, NOW)
+    ingest_replay.run_once(str(spool), str(state), backend.url, KEY, rotate_bytes=1, now=NOW)
+    with rotated.open("ab") as fh:
+        fh.write(_line(2))
+    _age(rotated, 60, NOW)
+    backend.fail = True                                       # backend down again: keep everything
+    with pytest.raises(urllib.error.HTTPError):
+        ingest_replay.run_once(str(spool), str(state), backend.url, KEY, rotate_bytes=1, now=NOW)
+    assert rotated.exists()
+    # The pod restarts after the position was reset but before the file was deleted:
+    # the rotated file is sent again from its start (a duplicate, never a loss).
+    ingest_replay._save_state(str(state), 0, 0)
+    backend.fail = False
+    assert ingest_replay.run_once(str(spool), str(state), backend.url, KEY, rotate_bytes=1, now=NOW) == 2
+    assert not rotated.exists()
+    assert [e["uri"] for e in backend.received] == ["/t/decoy-1", "/t/decoy-1", "/t/decoy-2"]
+
+
 def test_the_worker_process_starts_and_stops_cleanly(tmp_path):
     """Runs the real entry point (as Compose and the Helm sidecar do) and stops it with SIGTERM."""
     import os

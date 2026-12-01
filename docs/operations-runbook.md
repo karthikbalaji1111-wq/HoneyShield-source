@@ -26,7 +26,7 @@
 
 While the database or every API replica is down, the edge still answers decoy hits normally and
 appends each one to `/var/spool/honeyshield/ingest.jsonl` (Compose volume `ingest_spool`; on
-Kubernetes an `emptyDir` in each edge pod). When the backend is back, the `ingest-replay` worker sends
+Kubernetes a PersistentVolumeClaim per edge pod, `spool-hs-edge-N`). When the backend is back, the `ingest-replay` worker sends
 them, and they appear under Events with the time the edge saw them; the event panel marks them as
 recovered and the audit log records `DETECTION_EVENTS_RECOVERED`. Nothing needs doing by hand.
 
@@ -34,8 +34,10 @@ recovered and the audit log records `DETECTION_EVENTS_RECOVERED`. Nothing needs 
 |---|---|
 | Alert `HoneyShieldHitsRecoveredAfterOutage` | Review the recovered events and the cause of the outage |
 | Check what is still waiting | `docker compose $E exec nginx wc -l /var/spool/honeyshield/ingest.jsonl` and `docker compose $E logs ingest-replay` |
-| Kubernetes, during an outage | Do not delete edge pods until their spool has drained (`kubectl logs <edge pod> -c ingest-replay`); a deleted pod loses its own spool |
-| Spool size | About 1 KB per hit; the Kubernetes `emptyDir` is capped by `edge.spoolSizeLimit` (2Gi) |
+| Kubernetes, check what is still waiting | `kubectl -n honeyshield logs hs-edge-0 -c ingest-replay` (and each other edge pod) |
+| Kubernetes, during an outage | Pods may be deleted or moved: each keeps its spool on its own volume. With `edge.spool.persistent: false` (emptyDir), do not delete edge pods until their spool has drained |
+| Kubernetes, scaled the edge down during an outage | Hits in the removed pods' volumes are sent when you scale back up; the claims are kept |
+| Spool size | About 1 KB per hit; Kubernetes volumes are `edge.spool.size` (2Gi). A replayed spool of at least `edge.spool.rotateBytes` (1 MiB) is deleted automatically |
 
 ## Behaviour of inactive objects (HONEY-021)
 

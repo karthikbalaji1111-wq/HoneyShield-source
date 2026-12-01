@@ -1,21 +1,38 @@
 {{- if .Values.dnsDecoys.enabled }}
 {{- if not .Values.dnsDecoys.zone }}{{ fail "dnsDecoys.zone is required when dnsDecoys.enabled is true" }}{{ end }}
+{{- $dnsSpool := .Values.dnsDecoys.spool }}
 # Authoritative name server for DNS decoys (app/workers/dns_listener.py, docs/dns-tokens.md).
 apiVersion: apps/v1
+{{- if $dnsSpool.persistent }}
+# A StatefulSet so its spool of lookups waiting for the backend lives on its own volume and survives
+# the pod being deleted or moved during an outage.
+kind: StatefulSet
+{{- else }}
 kind: Deployment
+{{- end }}
 metadata:
   name: {{ include "hs.name" . }}-dns
   labels: {{- include "hs.labels" . | nindent 4 }}
 spec:
   replicas: 1
+  {{- if $dnsSpool.persistent }}
+  serviceName: {{ include "hs.name" . }}-dns
+  updateStrategy: { type: RollingUpdate }
+  persistentVolumeClaimRetentionPolicy: { whenDeleted: Retain, whenScaled: Retain }
+  {{- else }}
   strategy: { type: Recreate }
+  {{- end }}
   selector:
     matchLabels: {{- include "hs.selector" (dict "root" . "component" "dns") | nindent 6 }}
   template:
     metadata:
       labels: {{- include "hs.selector" (dict "root" . "component" "dns") | nindent 8 }}
     spec:
-      securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        # The spool volume belongs to the listener's group (uid and gid 10001).
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
       automountServiceAccountToken: false
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets: {{- toYaml . | nindent 8 }}
@@ -54,8 +71,22 @@ spec:
             - { name: spool, mountPath: /var/spool/honeyshield-dns }
       volumes:
         - { name: tmp, emptyDir: {} }
+        {{- if not $dnsSpool.persistent }}
         # Hits waiting for the backend. An emptyDir survives container restarts, not pod deletion.
         - { name: spool, emptyDir: { sizeLimit: {{ .Values.dnsDecoys.spoolSizeLimit }} } }
+        {{- end }}
+  {{- if $dnsSpool.persistent }}
+  volumeClaimTemplates:
+    - metadata:
+        name: spool
+        labels: {{- include "hs.selector" (dict "root" . "component" "dns") | nindent 10 }}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with $dnsSpool.storageClass }}
+        storageClassName: {{ . | quote }}
+        {{- end }}
+        resources: { requests: { storage: {{ $dnsSpool.size }} } }
+  {{- end }}
 ---
 apiVersion: v1
 kind: Service

@@ -4,8 +4,8 @@
 # Published by .github/workflows/release.yml for each version tag (linux/amd64 and linux/arm64, with
 # SBOM and signed provenance). A private registry needs imagePullSecrets (docs/kubernetes.md).
 image:
-  backend: { repository: ghcr.io/karthikbalaji1111-wq/honeyshield-backend, tag: "1.7.0", pullPolicy: IfNotPresent }
-  edge: { repository: ghcr.io/karthikbalaji1111-wq/honeyshield-edge, tag: "1.7.0", pullPolicy: IfNotPresent }
+  backend: { repository: ghcr.io/karthikbalaji1111-wq/honeyshield-backend, tag: "1.8.0", pullPolicy: IfNotPresent }
+  edge: { repository: ghcr.io/karthikbalaji1111-wq/honeyshield-edge, tag: "1.8.0", pullPolicy: IfNotPresent }
   # Valkey: BSD-licensed, Redis-protocol compatible (Redis 7.4+ is RSALv2/SSPLv1). Any Redis-compatible
   # image works; the chart uses the redis-server / redis-cli names both ship.
   redis: { repository: valkey/valkey, tag: "9.0.7-alpine", pullPolicy: IfNotPresent }
@@ -71,7 +71,23 @@ edge:
   tlsSecret: honeyshield-tls
   rateLimits: { ingestRps: 20, hookRps: 50, apiRps: 30 }
   resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { cpu: 500m, memory: 128Mi } }
-  # Decoy hits captured while the backend is unavailable (about 1 KB each; 2Gi holds ~2 million).
+  # Decoy hits captured while the backend is unavailable wait in a spool in each edge pod (about 1 KB
+  # each; 2Gi holds ~2 million) until the pod's replay sidecar has sent them. docs/kubernetes.md.
+  spool:
+    # true: the edge is a StatefulSet and each pod keeps its spool on its own PersistentVolumeClaim,
+    # so a pod deleted, evicted or rescheduled during an outage keeps its waiting hits.
+    # false: an emptyDir (before 1.8.0), lost if the pod is deleted before it has drained.
+    persistent: true
+    size: 2Gi
+    # Empty: the cluster's default StorageClass. Use network-attached storage (EBS, Persistent Disk,
+    # Azure Disk, Ceph...), not node-local storage, so a volume outlives the node it was on.
+    storageClass: ""
+    # A replayed spool this large is rotated and deleted, so a volume never fills over months.
+    rotateBytes: 1048576
+    # Upgrading from an emptyDir edge (1.7.x or persistent: false)? Set true for one upgrade so the
+    # old Deployment keeps serving while the StatefulSet starts, then remove it and upgrade again.
+    keepDeployment: false
+  # emptyDir size cap, used only with spool.persistent: false.
   spoolSizeLimit: 2Gi
   replayResources: { requests: { cpu: 10m, memory: 48Mi }, limits: { cpu: 200m, memory: 128Mi } }
 
@@ -106,6 +122,9 @@ dnsDecoys:
   nameservers: ""        # comma-separated host names published at the apex (default ns1.<zone>)
   ttl: 30
   service: { type: LoadBalancer, annotations: {} }
+  # Lookups waiting for the backend. persistent: a StatefulSet with its own PersistentVolumeClaim,
+  # so a pod deleted during an outage keeps them; false: an emptyDir capped at spoolSizeLimit.
+  spool: { persistent: true, size: 1Gi, storageClass: "" }
   spoolSizeLimit: 1Gi
   resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { cpu: 500m, memory: 128Mi } }
 

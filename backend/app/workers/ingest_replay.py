@@ -9,7 +9,16 @@ backend stores one event per edge request id).
 It needs no database access, only the backend's internal address, so it runs next to the edge: a
 Compose service sharing the spool volume, or a sidecar in the edge pod on Kubernetes.
 
-Environment: HS_INGEST_SPOOL (file), HS_REPLAY_URL (endpoint), INTEGRATION_SIGNING_KEY.
+Environment: HS_INGEST_SPOOL (file), HS_REPLAY_URL (endpoint), INTEGRATION_SIGNING_KEY, and
+HS_INGEST_SPOOL_ROTATE_BYTES (optional, see below).
+
+Rotation. On Kubernetes the spool lives on a persistent volume, so it must not grow forever. With
+HS_INGEST_SPOOL_ROTATE_BYTES set, a spool at least that large, fully replayed and untouched for
+ROTATE_QUIET seconds is renamed to ``<spool>.replaying``. The worker reads that file to its end once
+more after ROTATE_GRACE seconds (a write that opened it just before the rename lands there), then
+deletes it. This is safe only when nginx opens the spool for every write instead of keeping it open
+(HS_SPOOL_OPEN_PER_WRITE=true on the edge); otherwise nginx would keep writing to the renamed file.
+The Helm chart sets both. Compose leaves rotation off.
 """
 from __future__ import annotations
 
@@ -30,6 +39,9 @@ logger = logging.getLogger("honeyshield.ingest_replay")
 FIELDS = ("request_id", "time", "remote_addr", "method", "uri", "user_agent", "referer", "accept", "accept_language")
 BATCH = 500
 MAX_BATCH_BYTES = 512 * 1024
+ROTATED_SUFFIX = ".replaying"
+ROTATE_QUIET = 30.0   # seconds without a write before a replayed spool is rotated
+ROTATE_GRACE = 10.0   # seconds after the last write before a rotated spool is deleted
 _stop = threading.Event()
 
 
@@ -93,11 +105,8 @@ def send(url: str, key: bytes, entries: list[dict], timeout: float = 30.0) -> di
         return json.loads(response.read() or b"{}")
 
 
-def run_once(spool: str, state_file: str, url: str, key: bytes) -> int:
-    """Send what is pending. Returns the number of lines handed over (0 when nothing to do).
-    Raises when the backend did not accept a batch (the position is then not advanced)."""
-    if not os.path.exists(spool):
-        return 0
+def _drain(spool: str, state_file: str, url: str, key: bytes) -> int:
+    """Send the complete lines of ``spool`` after the saved position; returns how many were handed over."""
     st = os.stat(spool)
     inode, offset = _load_state(state_file)
     if inode != st.st_ino or offset > st.st_size:
@@ -116,23 +125,68 @@ def run_once(spool: str, state_file: str, url: str, key: bytes) -> int:
     return handed
 
 
+def _finish_rotated(rotated: str, state_file: str, url: str, key: bytes, now: float) -> tuple[int, bool]:
+    """Replay what is left in a rotated spool and delete it once no write can still reach it.
+    Returns (lines handed over, whether the file is gone)."""
+    handed = _drain(rotated, state_file, url, key)
+    st = os.stat(rotated)
+    if _stop.is_set() or now - st.st_mtime < ROTATE_GRACE:
+        return handed, False
+    inode, offset = _load_state(state_file)
+    if inode == st.st_ino and offset < st.st_size:
+        logger.error("Dropping %d byte(s) of an incomplete last line in %s", st.st_size - offset, rotated)
+    # Forget the position before deleting: a new spool may reuse this inode number.
+    _save_state(state_file, 0, 0)
+    os.unlink(rotated)
+    logger.info("Removed %s after replaying it", rotated)
+    return handed, True
+
+
+def run_once(spool: str, state_file: str, url: str, key: bytes, rotate_bytes: int = 0,
+             now: float | None = None) -> int:
+    """Send what is pending. Returns the number of lines handed over (0 when nothing to do).
+    Raises when the backend did not accept a batch (the position is then not advanced).
+    ``rotate_bytes`` > 0 turns rotation on (see the module docstring)."""
+    now = time.time() if now is None else now
+    handed = 0
+    rotated = spool + ROTATED_SUFFIX
+    if os.path.exists(rotated):
+        sent, gone = _finish_rotated(rotated, state_file, url, key, now)
+        handed += sent
+        if not gone:
+            return handed                 # the position still belongs to the rotated file
+    if not os.path.exists(spool):
+        return handed
+    handed += _drain(spool, state_file, url, key)
+    if rotate_bytes > 0 and not _stop.is_set():
+        st = os.stat(spool)
+        inode, offset = _load_state(state_file)
+        if (inode == st.st_ino and offset == st.st_size and st.st_size >= rotate_bytes
+                and now - st.st_mtime >= ROTATE_QUIET):
+            os.rename(spool, rotated)     # the saved position follows the inode
+            logger.info("Rotated the replayed spool (%d bytes) to %s", st.st_size, rotated)
+    return handed
+
+
 def main() -> None:  # pragma: no cover - long-running loop, exercised end to end
     from app.core.logging import configure_logging
     configure_logging(os.environ.get("LOG_LEVEL", "INFO"))
     spool = os.environ.get("HS_INGEST_SPOOL", "/var/spool/honeyshield/ingest.jsonl")
     url = os.environ.get("HS_REPLAY_URL", "http://backend:8000/internal/v1/ingest-replay")
     state_file = os.environ.get("HS_INGEST_SPOOL_STATE", f"{spool}.offset")
+    rotate_bytes = int(os.environ.get("HS_INGEST_SPOOL_ROTATE_BYTES") or 0)
     secret = os.environ.get("INTEGRATION_SIGNING_KEY")
     if not secret:
         raise SystemExit("INTEGRATION_SIGNING_KEY is required")
     key = replay_key(secret)
     signal.signal(signal.SIGTERM, _on_signal)
     signal.signal(signal.SIGINT, _on_signal)
-    logger.info("Replay worker following %s", spool)
+    logger.info("Replay worker following %s%s", spool,
+                f" (rotating at {rotate_bytes} bytes)" if rotate_bytes > 0 else "")
     backoff = 2.0
     while not _stop.is_set():
         try:
-            run_once(spool, state_file, url, key)
+            run_once(spool, state_file, url, key, rotate_bytes)
             backoff = 2.0
             # Liveness marker on the container's private tmpfs.
             with open("/tmp/ingest-replay.alive", "w") as fh:  # nosec B108

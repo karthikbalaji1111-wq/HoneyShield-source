@@ -9,6 +9,9 @@
 #   HS_CONTROL_ALLOW_CIDRS
 #       addresses allowed to reach the operator host (console and API), comma- or space-separated
 #       IPs/CIDRs. Empty (default): everyone. The ingest host always stays open.
+#   HS_SPOOL_OPEN_PER_WRITE
+#       false (default): nginx holds the hit spool open (Compose). true: it opens the spool for each
+#       write, so the replay worker may rotate it (HS_INGEST_SPOOL_ROTATE_BYTES; the Helm chart).
 #
 # Any invalid value stops the container: a typo must not silently open or break the edge.
 
@@ -41,6 +44,13 @@ export HS_DECOY_HIT_RE="$hs_hit"
 export HS_DECOY_PX_RE="$hs_px"
 # The operator host never serves decoy or integration routes (original prefixes included).
 export HS_DECOY_ALL_RE="$hs_hit|$hs_px|t|px|collect|integrations"
+
+case "${HS_SPOOL_OPEN_PER_WRITE:-false}" in
+  # Single quotes: $hs_spool_tag is an nginx variable (always empty), not a shell one.
+  true|1|yes) export HS_SPOOL_LOG='/var/spool/honeyshield/ingest$hs_spool_tag.jsonl' ;;
+  false|0|no) export HS_SPOOL_LOG=/var/spool/honeyshield/ingest.jsonl ;;
+  *) hs_fail "HS_SPOOL_OPEN_PER_WRITE must be true or false" ;;
+esac
 
 hs_access=/etc/nginx/conf.d/hs-control-access.inc
 if [ -n "${HS_CONTROL_ALLOW_CIDRS:-}" ]; then

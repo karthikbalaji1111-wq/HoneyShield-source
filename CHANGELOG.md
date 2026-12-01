@@ -3,6 +3,40 @@
 Versions follow [Semantic Versioning](https://semver.org). The Helm chart's `appVersion` and the
 release tag (`vX.Y.Z`) always match; the release workflow refuses a tag that does not.
 
+## 1.8.0 — 2026-12-01
+
+### Changed
+* **Kubernetes: decoy hits survive edge pods being deleted during an outage.** The edge is now a
+  StatefulSet, and each pod keeps its spool of hits waiting for the backend on its own
+  PersistentVolumeClaim. A pod that is deleted, evicted or moved mid-outage comes back with the same
+  volume, and its sidecar replays the hits. The DNS listener works the same way. Before, the spool was
+  an emptyDir and was lost with the pod. This was the last known way to lose a hit on Kubernetes
+  short of losing the storage itself.
+
+  Tested on k3s (Kubernetes 1.31, restricted Pod Security) with both edge pods deleted while the API
+  was down: 40 of 40 hits recorded, none twice, with their original times. With the DNS pod deleted:
+  8 of 8. Rolling updates and the upgrade from 1.7.x under steady traffic: 0 failed requests.
+* **The spool can no longer fill its volume over time.** On Kubernetes, the replay sidecar renames a
+  replayed spool of at least `edge.spool.rotateBytes` (1 MiB), reads it once more and deletes it. To
+  make that safe, nginx opens the spool for each write there (`HS_SPOOL_OPEN_PER_WRITE=true`). Compose
+  is unchanged.
+
+### Upgrade notes
+* `~/honeyshield/install.sh --upgrade --version 1.8.0` (or `<dir>/install.sh --upgrade --version
+  1.8.0` for an installation made with `--dir`).
+* Helm: the edge changes from a Deployment to a StatefulSet. Upgrade while the backend is healthy. A
+  plain upgrade works; if new volumes take more than about 10 seconds to provision in your cluster,
+  upgrade twice, first with `--set edge.spool.keepDeployment=true` and then without it, so the old
+  edge serves until the new one is ready (docs/kubernetes.md).
+* New Helm values: `edge.spool.persistent` (default `true`), `edge.spool.size` (2Gi),
+  `edge.spool.storageClass`, `edge.spool.rotateBytes`, `edge.spool.keepDeployment`, and
+  `dnsDecoys.spool`. `edge.spool.persistent: false` keeps the emptyDir edge. The cluster needs a
+  default StorageClass, or set `storageClass`; use network-attached storage.
+* Volumes are kept when pods are deleted, the edge is scaled down or the release is uninstalled.
+  Delete them yourself after an uninstall:
+  `kubectl -n honeyshield delete pvc -l 'app.kubernetes.io/component in (edge,dns)'`.
+* Compose: nothing changes.
+
 ## 1.7.0 — 2026-11-30
 
 ### Added

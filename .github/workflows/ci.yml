@@ -161,10 +161,24 @@ jobs:
             --set metrics.prometheusNamespace=monitoring > rendered.yaml
           docker run --rm -v "$PWD:/w:ro" ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary \
             -kubernetes-version 1.31.0 /w/rendered.yaml
-          # every workload (Deployment, Job, CronJob) can pull from a private registry
+          # every workload (Deployment, StatefulSet, Job, CronJob) can pull from a private registry
           docker run --rm -v "$PWD/deploy/helm/honeyshield:/chart:ro" alpine/helm:3.16.4 template hs /chart \
-            --set 'imagePullSecrets[0].name=ci-pull-secret' > pull.yaml
-          test "$(grep -cE '^kind: (Deployment|Job|CronJob)$' pull.yaml)" = "$(grep -c 'name: ci-pull-secret' pull.yaml)"
+            --set 'imagePullSecrets[0].name=ci-pull-secret' --set dnsDecoys.enabled=true --set dnsDecoys.zone=dns.ci.test > pull.yaml
+          test "$(grep -cE '^kind: (Deployment|StatefulSet|Job|CronJob)$' pull.yaml)" = "$(grep -c 'name: ci-pull-secret' pull.yaml)"
+          # the edge and DNS spools are on volumes by default; the edge rotates its spool
+          docker run --rm -v "$PWD:/w:ro" ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary -kubernetes-version 1.31.0 /w/pull.yaml
+          test "$(grep -c '^kind: StatefulSet$' pull.yaml)" = 2 && test "$(grep -c 'volumeClaimTemplates:' pull.yaml)" = 2
+          grep -q 'name: HS_SPOOL_OPEN_PER_WRITE, value: "true"' pull.yaml && grep -q 'name: HS_INGEST_SPOOL_ROTATE_BYTES, value: "1048576"' pull.yaml
+          # the emptyDir edge (spool.persistent=false) and the one-upgrade side-by-side mode still render
+          docker run --rm -v "$PWD/deploy/helm/honeyshield:/chart:ro" alpine/helm:3.16.4 template hs /chart \
+            --set edge.spool.persistent=false --set dnsDecoys.enabled=true --set dnsDecoys.zone=dns.ci.test \
+            --set dnsDecoys.spool.persistent=false > emptydir.yaml
+          docker run --rm -v "$PWD/deploy/helm/honeyshield:/chart:ro" alpine/helm:3.16.4 template hs /chart \
+            --set edge.spool.keepDeployment=true > migrate.yaml
+          docker run --rm -v "$PWD:/w:ro" ghcr.io/yannh/kubeconform:v0.6.7 -strict -summary -kubernetes-version 1.31.0 /w/emptydir.yaml /w/migrate.yaml
+          ! grep -q '^kind: StatefulSet$' emptydir.yaml && grep -q 'sizeLimit: 2Gi' emptydir.yaml
+          grep -A2 '^kind: StatefulSet$' migrate.yaml | grep -q 'name: hs-edge$'
+          grep -A2 '^kind: Deployment$' migrate.yaml | grep -q 'name: hs-edge$'
           ! docker run --rm -v "$PWD/deploy/helm/honeyshield:/chart:ro" alpine/helm:3.16.4 template hs /chart \
             --set retention.eventDays=90 >/dev/null 2>&1   # retention without S3 must be refused
           # backups, custom decoy paths and an operator allowlist render and validate
@@ -241,8 +255,11 @@ jobs:
           # own decoy paths and an operator allowlist
           edge_test -e HS_DECOY_LINK_PATH=static/v2 -e HS_DECOY_PIXEL_PATH=assets/img -e HS_DECOY_COLLECT_PATH=api-t \
             -e HS_CONTROL_ALLOW_CIDRS=203.0.113.0/24,2001:db8::/32 | grep -q '^1$'
+          # the Helm chart's spool mode: opened per write, so the replay sidecar can rotate it
+          edge_test -e HS_SPOOL_OPEN_PER_WRITE=true >/dev/null
           # an unsafe value stops the container instead of producing a broken or open edge
           ! edge_test -e HS_DECOY_LINK_PATH='x|y' 2>/dev/null
+          ! edge_test -e HS_SPOOL_OPEN_PER_WRITE=maybe 2>/dev/null
           ! edge_test -e HS_CONTROL_ALLOW_CIDRS='10.0.0.0/8;allow all' 2>/dev/null
       - name: Database image builds and runs as the postgres user
         run: |
