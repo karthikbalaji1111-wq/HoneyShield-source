@@ -1,7 +1,8 @@
-# Single sign-on needs the API to reach the identity provider (discovery, signing keys, code
-# exchange over HTTPS). By default the API has no internet egress; with SSO on, add this file:
+# Single sign-on needs the API to reach the identity provider (OIDC discovery, signing keys and code
+# exchange, or SAML metadata, over HTTPS). By default the API has no internet egress; with OIDC or a
+# SAML metadata URL, add this file (SAML with a mounted metadata file does not need it):
 #   docker compose --env-file prod.env -f docker-compose.yml -f docker-compose.sso.yml up -d
-# The IdP URL is operator configuration (OIDC_ISSUER), never tenant input.
+# The IdP URL is operator configuration (OIDC_ISSUER, SAML_IDP_METADATA_URL), never tenant input.
 services:
   backend:
     networks:

@@ -91,6 +91,14 @@ in an independent transaction (never committing the caller's pending work).
 * **Single sign-on (OIDC)**: authorization code + PKCE, signed flow cookie, JWKS-verified ID
   tokens, one-time hand-off code, pre-provisioned users only; MFA level from the IdP's `amr` or an
   explicit trust setting. Details: `docs/sso.md`.
+* **Single sign-on (SAML 2.0)**: SP-initiated only, bound to a signed flow cookie (`InResponseTo`);
+  signatures verified against the IdP metadata's certificates with only the signed XML used
+  afterwards (no wrapping, no comment truncation); audience, recipient, time and one-time assertion
+  IDs enforced; DTDs refused. Details: `docs/sso.md`.
+* **SCIM provisioning**: one bearer token per tenant (HMAC stored, shown once), scoped to that
+  tenant's users and groups; cannot reach system administrators; roles change only through a named
+  admin group; deactivation and role changes end sessions; every change audited; optional source
+  allowlist (`SCIM_ALLOWED_CIDRS`).
 
 ## Decoy secrecy
 

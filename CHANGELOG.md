@@ -3,6 +3,33 @@
 Versions follow [Semantic Versioning](https://semver.org). The Helm chart's `appVersion` and the
 release tag (`vX.Y.Z`) always match; the release workflow refuses a tag that does not.
 
+## 1.9.0 — 2026-12-02
+
+### Added
+* **SAML 2.0 single sign-on.** Operators can sign in through Okta, Microsoft Entra ID, ADFS, Google
+  Workspace, Keycloak or any SAML IdP. Set `SAML_IDP_METADATA_URL` (or mount the metadata as
+  `SAML_IDP_METADATA_FILE`) and `SAML_ACS_URL`; the IdP can read HoneyShield's settings from
+  `/auth/saml/metadata`. It works alongside OIDC and passwords, and users must already exist (or be
+  provisioned by SCIM). Only the XML the IdP's signature covers is read, so signature wrapping and
+  comment truncation do not work. Audience, recipient, request, time and one-time assertion IDs are
+  enforced, and DTDs are refused. Whether a sign-in counts as MFA comes from the assertion
+  (`SAML_MFA`). Tested against Keycloak 26.8.1.
+* **SCIM 2.0 provisioning.** Each tenant gets a SCIM token (Users → Directory sync) so its IdP can
+  create, update, deactivate and delete accounts. Deactivating ends sessions at once. Members of an
+  optional admin group become tenant admins; without one, SCIM never changes roles. A token reaches
+  only its tenant, is stored as an HMAC, and every change is audited with `actor_source: scim`.
+  Entra ID's and Okta's request styles are both accepted, and attributes HoneyShield does not need
+  are accepted but not stored. `SCIM_ALLOWED_CIDRS` admits the IdP's addresses to `/scim/` when
+  `CONTROL_PLANE_ALLOWED_CIDRS` is set.
+
+### Upgrade notes
+* New migration `20261202_01` (new tables and nullable columns only; online). Run
+  `python -m app.db.privileges grant` afterwards, as after every upgrade (the Compose and Helm
+  migrate jobs do both).
+* New Python dependencies in the backend image: signxml, lxml and certifi.
+* `~/honeyshield/install.sh --upgrade --version 1.9.0` (or `<dir>/install.sh --upgrade --version
+  1.9.0` for an installation made with `--dir`).
+
 ## 1.8.0 — 2026-12-01
 
 ### Changed

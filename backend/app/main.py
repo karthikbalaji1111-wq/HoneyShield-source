@@ -6,6 +6,9 @@ from fastapi import Depends, FastAPI
 from sqlalchemy.orm import Session
 
 from app.api.auth.oidc import router as oidc_router
+from app.api.auth.saml import router as saml_router
+from app.api.scim.router import router as scim_router, scim_error_handler
+from app.services.scim import ScimError
 from app.api.auth.router import router as auth_router
 from app.api.exception_handlers import register_exception_handlers
 from app.api.v1.health import health_payload, readiness as v1_readiness
@@ -77,8 +80,11 @@ app = FastAPI(
 )
 register_middlewares(app)
 register_exception_handlers(app)
+app.add_exception_handler(ScimError, scim_error_handler)
 app.include_router(auth_router)
 app.include_router(oidc_router)
+app.include_router(saml_router)
+app.include_router(scim_router)
 app.include_router(api_router, prefix=settings.api_v1_prefix)
 app.include_router(ingestion_router)
 app.include_router(integration_ingest_router)

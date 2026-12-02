@@ -108,7 +108,7 @@ What can still lose a hit, stated plainly:
 | Alerting and SIEM | Strong | signed webhook, email and Splunk HEC delivered end to end to real receivers; Sentinel, PagerDuty and syslog/CEF tested against simulated or local receivers; weekly report | A trial against a real Sentinel workspace and a real PagerDuty account. A private CA for self-hosted receivers works through the standard `SSL_CERT_FILE`, documented in alerting-and-outbox.md |
 | Availability | Good on Kubernetes, single point of failure on Compose | rolling upgrades with migrations: 0 failed requests in 6,000+ during each; API and edge run 2+ replicas | Database high availability is whatever PostgreSQL service you use |
 | Scale | Fine for a company; not proven for a large hosted service | 312 to 382 hits/s on a laptop through the full TLS edge; lists and charts in milliseconds at 10 million events | Time partitioning of the events table, per-tenant quotas, a load test on real servers |
-| Security | Solid design, not independently tested | MFA (TOTP or passkeys) for admins, OIDC SSO, least-privilege database roles, strict console CSP with no third-party code, signed integrations and alerts, vulnerability gate on every image, dependency audit, findings register | External penetration test; SAML and SCIM; secrets from a vault or cloud KMS |
+| Security | Solid design, not independently tested | MFA (TOTP or passkeys) for admins, OIDC and SAML SSO, SCIM provisioning, least-privilege database roles, strict console CSP with no third-party code, signed integrations and alerts, vulnerability gate on every image, dependency audit, findings register | External penetration test; secrets from a vault or cloud KMS; SCIM tried with a real Okta or Entra ID tenant |
 | Operations | Good | watchdog with notices and a heartbeat, Prometheus metrics and alert rules, runbooks, end-to-end verification script, scripted restore drill, weekly report to every team member | A status page and on-call |
 | Accessibility | Good | 0 axe-core violations, every view, both themes, desktop and phone (29 Nov 2026) | A screen-reader walkthrough by a person |
 | Privacy and legal | Basic | free-use licence, third-party notices, configurable retention; IP lookups are local, nothing is sent to third parties | Customer licence agreement, privacy policy, data processing agreement (source addresses are personal data under GDPR) |
@@ -149,7 +149,7 @@ Before the first company relies on it:
 
 For larger companies:
 
-7. SAML single sign-on and SCIM user provisioning.
+7. Try SAML sign-in and SCIM provisioning with your own Okta or Entra ID tenant (docs/sso.md).
 8. Secrets from HashiCorp Vault or the cloud provider's KMS.
 9. A load test on production-sized hardware; partition the events table by month past roughly 100
    million events.
@@ -158,8 +158,12 @@ For a hosted service run by you:
 
 10. Per-tenant quotas, sign-up and billing, a status page, and an on-call rota.
 
-Done since this audit: the Kubernetes edge keeps its spool on durable storage (1.8.0), so a pod
-deleted mid-outage loses nothing. Losing the storage itself is the remaining case.
+Done since this audit:
+* the Kubernetes edge keeps its spool on durable storage (1.8.0), so a pod deleted mid-outage
+  loses nothing. Losing the storage itself is the remaining case;
+* SAML 2.0 single sign-on and SCIM 2.0 provisioning (1.9.0). SAML was tested against
+  Keycloak, and SCIM against requests shaped like Entra ID's and Okta's, not yet against those
+  services themselves.
 
 
 ## How this was checked

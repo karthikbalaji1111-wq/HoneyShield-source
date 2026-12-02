@@ -77,9 +77,9 @@ class ApiRateLimitMiddleware:
         rate_key = f"public_ip:{client_ip}"
         limit = settings.rate_limit_per_minute_public
 
-        if auth_header.lower().startswith("bearer ") and auth_header[7:].strip().startswith("hsk_"):
-            # API keys are verified (and given a per-key budget) after the database lookup. Here
-            # they share one bucket per source IP, so inventing key ids cannot multiply the budget.
+        if auth_header.lower().startswith("bearer ") and auth_header[7:].strip().startswith(("hsk_", "hs_scim_")):
+            # API keys and SCIM tokens are verified (and given a per-key budget) after the database
+            # lookup. Here they share one bucket per source IP, so inventing keys cannot multiply it.
             rate_key = f"api_key_ip:{client_ip}"
             limit = settings.rate_limit_per_minute_authenticated
         elif auth_header.lower().startswith("bearer "):

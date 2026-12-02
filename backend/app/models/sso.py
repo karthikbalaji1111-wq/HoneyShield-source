@@ -21,3 +21,15 @@ class SsoLoginCode(BaseModel):
     auth_time: Mapped[int] = mapped_column(Integer, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class SamlAssertionSeen(BaseModel):
+    """IDs of SAML assertions already used, kept until they expire, so none can be replayed.
+
+    Only the SHA-256 of IdP entity ID + assertion ID is stored.
+    """
+
+    __tablename__ = "saml_assertions_seen"
+
+    id_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)

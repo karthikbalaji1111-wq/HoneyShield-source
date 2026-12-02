@@ -113,7 +113,11 @@ class HostRoutingMiddleware:
             ip = ipaddress.ip_address(client)
         except ValueError:
             ip = None
-        if ip is not None and any(ip in net for net in settings.control_plane_networks):
+        # SCIM is called by the identity provider's servers, not by operators: SCIM_ALLOWED_CIDRS
+        # (when set) replaces the operator list for /scim/ only.
+        networks = (settings.scim_networks if path.startswith("/scim/") and settings.scim_networks
+                    else settings.control_plane_networks)
+        if ip is not None and any(ip in net for net in networks):
             return True
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 4403})

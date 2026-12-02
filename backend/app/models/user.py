@@ -45,6 +45,13 @@ class User(BaseModel):
     # Receives the weekly email report (app/services/weekly_report.py); each user can turn it off.
     weekly_report: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
 
+    # SCIM provisioning (app/api/scim): the IdP's own id for the user, the name fields it sent
+    # (echoed back so the IdP sees no difference on its next sync), and when the IdP deleted the
+    # user. A deleted user is deactivated and hidden from SCIM; the row stays for the audit trail.
+    scim_external_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True, index=True)
+    scim_profile: Mapped[Optional[dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    deprovisioned_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
     @property
     def has_second_factor(self) -> bool:
         """An authenticator app (TOTP) or at least one passkey."""

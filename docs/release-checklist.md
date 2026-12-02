@@ -38,7 +38,8 @@ Mark each item with evidence (command output, link). An unchecked blocker means 
 - [ ] Alerts from monitoring-and-slos.md configured and test-fired
 - [ ] Backups scheduled daily, encrypted, off-host; drill scheduled monthly
 - [ ] First SYSTEM_ADMIN created; a second SYSTEM_ADMIN created (break-glass)
-- [ ] If SSO is used: sign-in tested with the IdP; `OIDC_MFA` chosen deliberately (docs/sso.md)
+- [ ] If SSO is used: sign-in tested with the IdP; `OIDC_MFA` / `SAML_MFA` chosen deliberately (docs/sso.md)
+- [ ] If SCIM is used: the IdP's test connection passes; the admin group, if any, is the intended one
 - [ ] Retention period decided (`EVENT_RETENTION_DAYS` / `AUDIT_RETENTION_DAYS`, archives to S3)
 - [ ] Every SYSTEM_ADMIN / TENANT_ADMIN enrolled in MFA (`GET /api/v1/users` shows `mfa_enabled`); recovery codes stored
 - [ ] `MFA_SECRET_KEY` generated independently and backed up with the other secrets

@@ -73,8 +73,9 @@ spec:
         - podSelector:
             matchLabels: {{- include "hs.selector" (dict "root" . "component" "redis") | nindent 14 }}
       ports: [{ port: 6379 }]
-    {{- if .Values.backend.extraEnv.OIDC_ISSUER }}
-    # SSO: the API fetches the IdP's discovery document and keys and exchanges codes (HTTPS).
+    {{- if or .Values.backend.extraEnv.OIDC_ISSUER .Values.backend.extraEnv.SAML_IDP_METADATA_URL }}
+    # SSO: the API fetches the IdP's discovery document or SAML metadata and keys, and exchanges
+    # OIDC codes (HTTPS). SAML with a mounted metadata file needs no egress.
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0

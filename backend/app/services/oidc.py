@@ -168,10 +168,10 @@ def _signing_key(settings, kid: str | None, alg: str):
 
 # ----------------------------------------------------------------- flow cookie (state)
 
-def _cookie_key() -> bytes:
+def _cookie_key(purpose: bytes = b"honeyshield-oidc-flow-v1") -> bytes:
     from app.core.config import get_settings
 
-    return hmac.new(get_settings().jwt_secret_key.encode(), b"honeyshield-oidc-flow-v1", hashlib.sha256).digest()
+    return hmac.new(get_settings().jwt_secret_key.encode(), purpose, hashlib.sha256).digest()
 
 
 def _b64(data: bytes) -> str:
@@ -182,16 +182,16 @@ def _unb64(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
-def seal_flow(flow: dict[str, Any]) -> str:
+def seal_flow(flow: dict[str, Any], purpose: bytes = b"honeyshield-oidc-flow-v1") -> str:
     body = _b64(json.dumps(flow, separators=(",", ":")).encode())
-    return body + "." + _b64(hmac.new(_cookie_key(), body.encode(), hashlib.sha256).digest())
+    return body + "." + _b64(hmac.new(_cookie_key(purpose), body.encode(), hashlib.sha256).digest())
 
 
-def open_flow(value: str | None) -> dict[str, Any]:
+def open_flow(value: str | None, purpose: bytes = b"honeyshield-oidc-flow-v1") -> dict[str, Any]:
     if not value or "." not in value or len(value) > 2048:
         raise OidcError("session_expired", "missing sign-in cookie")
     body, mac = value.rsplit(".", 1)
-    expected = _b64(hmac.new(_cookie_key(), body.encode(), hashlib.sha256).digest())
+    expected = _b64(hmac.new(_cookie_key(purpose), body.encode(), hashlib.sha256).digest())
     if not hmac.compare_digest(mac, expected):
         raise OidcError("session_expired", "bad sign-in cookie")
     flow = json.loads(_unb64(body))

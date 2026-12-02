@@ -19,6 +19,7 @@ Checked on 2026-11-17 from installed package metadata. A test
 | anyio | 4.16.0 | MIT | https://github.com/agronholm/anyio |
 | async-timeout | 5.0.1 | Apache-2.0 | https://github.com/aio-libs/async-timeout |
 | bcrypt | 5.0.0 | Apache-2.0 | https://github.com/pyca/bcrypt |
+| certifi | 2026.10.23 | MPL-2.0 | https://github.com/certifi/python-certifi |
 | cffi | 2.1.1 | MIT-0 | https://github.com/python-cffi/cffi |
 | click | 8.5.1 | BSD-3-Clause | https://github.com/pallets/click |
 | cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause | https://github.com/pyca/cryptography |
@@ -27,6 +28,7 @@ Checked on 2026-11-17 from installed package metadata. A test
 | fastapi | 0.163.1 | MIT | https://github.com/fastapi/fastapi |
 | h11 | 0.16.0 | MIT | https://github.com/python-hyper/h11 |
 | idna | 3.20 | BSD-3-Clause | https://github.com/kjd/idna |
+| lxml | 6.1.3 | BSD-3-Clause (bundles libxml2 and libxslt, MIT) | https://lxml.de |
 | Mako | 1.4.3 | MIT | https://www.makotemplates.org |
 | MarkupSafe | 3.0.4 | BSD-3-Clause | https://github.com/pallets/markupsafe |
 | maxminddb | 3.2.0 | Apache-2.0 | https://github.com/maxmind/MaxMind-DB-Reader-python |
@@ -38,11 +40,12 @@ Checked on 2026-11-17 from installed package metadata. A test
 | PyJWT | 2.15.1 | MIT | https://github.com/jpadilla/pyjwt |
 | python-dotenv | 1.2.4 | BSD-3-Clause | https://github.com/theskumar/python-dotenv |
 | redis (client) | 8.1.0 | MIT | https://github.com/redis/redis-py |
+| signxml | 5.3.0 | Apache-2.0 | https://github.com/XML-Security/signxml |
 | SQLAlchemy | 2.1.8 | MIT | https://www.sqlalchemy.org |
 | starlette | 1.10.0 | BSD-3-Clause | https://github.com/Kludex/starlette |
 | tomli | 2.5.0 | MIT | https://github.com/hukkin/tomli |
-| typing_extensions | 4.16.0 | PSF-2.0 | https://github.com/python/typing_extensions |
 | typing-inspection | 0.4.5 | MIT | https://github.com/pydantic/typing-inspection |
+| typing_extensions | 4.16.0 | PSF-2.0 | https://github.com/python/typing_extensions |
 | uvicorn | 0.54.0 | BSD-3-Clause | https://github.com/encode/uvicorn |
 | websockets | 17.4 | BSD-3-Clause | https://github.com/python-websockets/websockets |
 

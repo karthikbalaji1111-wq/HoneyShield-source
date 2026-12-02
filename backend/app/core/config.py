@@ -63,6 +63,23 @@ class Settings(BaseSettings):
     # hwk, ...). "trust_idp": the IdP always enforces MFA, so every SSO session counts as MFA.
     oidc_mfa: Literal["amr_claim", "trust_idp"] = "amr_claim"
     oidc_ca_file: Optional[str] = None  # only for an IdP with a private CA
+    # Single sign-on (SAML 2.0, app/services/saml.py). Off unless the IdP's metadata is given (a URL
+    # or a mounted file). Like OIDC, users must already exist (or be provisioned by SCIM).
+    saml_idp_metadata_url: Optional[str] = None
+    saml_idp_metadata_file: Optional[str] = None
+    saml_acs_url: Optional[str] = None  # https://<control host>/auth/saml/acs
+    saml_sp_entity_id: Optional[str] = None  # default: https://<control host>/auth/saml/metadata
+    saml_display_name: str = Field(default="Single sign-on", min_length=1, max_length=40)
+    # Empty: the email is the assertion's NameID. Otherwise the name of the attribute that carries it.
+    saml_email_attribute: Optional[str] = Field(default=None, max_length=200)
+    # "authn_context": the sign-in counts as MFA only if the assertion says so (an MFA
+    # AuthnContextClassRef, or Entra ID's authnmethodsreferences). "trust_idp": always.
+    saml_mfa: Literal["authn_context", "trust_idp"] = "authn_context"
+    saml_ca_file: Optional[str] = None  # only for a metadata URL served with a private CA
+    # SCIM provisioning (app/api/scim). With CONTROL_PLANE_ALLOWED_CIDRS set, /scim/ is reachable
+    # only from these networks (the identity provider's provisioning addresses), or, if unset,
+    # from the operator networks.
+    scim_allowed_cidrs: Optional[str] = None
     # Absolute session length: /auth/refresh renews tokens only until this long after sign-in.
     session_max_hours: int = Field(default=12, ge=1, le=168)
     login_attempts_per_minute: int = Field(default=30, ge=1, le=1000)
@@ -636,6 +653,28 @@ class Settings(BaseSettings):
         return self
 
     @model_validator(mode="after")
+    def validate_saml(self) -> Settings:
+        for name in ("saml_idp_metadata_url", "saml_idp_metadata_file", "saml_acs_url", "saml_sp_entity_id",
+                     "saml_email_attribute", "saml_ca_file", "scim_allowed_cidrs"):
+            value = getattr(self, name)
+            if value is not None and not value.strip():
+                setattr(self, name, None)
+        if self.saml_idp_metadata_url and self.saml_idp_metadata_file:
+            raise ValueError("Set SAML_IDP_METADATA_URL or SAML_IDP_METADATA_FILE, not both")
+        self.scim_networks  # validates the SCIM allowlist
+        if not self.saml_enabled:
+            return self
+        if not self.saml_acs_url:
+            raise ValueError("SAML single sign-on requires SAML_ACS_URL")
+        if not self.saml_acs_url.rstrip("/").endswith("/auth/saml/acs"):
+            raise ValueError("SAML_ACS_URL must end in /auth/saml/acs")
+        if self.app_env.lower() in ("production", "prod", "staging"):
+            for name, url in (("SAML_ACS_URL", self.saml_acs_url), ("SAML_IDP_METADATA_URL", self.saml_idp_metadata_url)):
+                if url and not url.startswith("https://"):
+                    raise ValueError(f"{name} must use https in production")
+        return self
+
+    @model_validator(mode="after")
     def validate_decoy_paths(self) -> Settings:
         from app.core import decoy_paths
         self.decoy_link_path = self.decoy_link_path.strip().strip("/").lower()
@@ -710,6 +749,31 @@ class Settings(BaseSettings):
     @property
     def oidc_enabled(self) -> bool:
         return bool(self.oidc_issuer)
+
+    @property
+    def saml_enabled(self) -> bool:
+        return bool(self.saml_idp_metadata_url or self.saml_idp_metadata_file)
+
+    @property
+    def saml_entity_id(self) -> str:
+        if self.saml_sp_entity_id:
+            return self.saml_sp_entity_id
+        return (self.saml_acs_url or "").rstrip("/")[: -len("/acs")] + "/metadata"
+
+    @property
+    def scim_networks(self) -> tuple:
+        import ipaddress
+
+        nets = []
+        for part in (self.scim_allowed_cidrs or "").replace(" ", ",").split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                nets.append(ipaddress.ip_network(part, strict=False))
+            except ValueError as exc:
+                raise ValueError(f"SCIM_ALLOWED_CIDRS: invalid network {part!r}") from exc
+        return tuple(nets)
 
     @model_validator(mode="after")
     def validate_retention(self) -> Settings:

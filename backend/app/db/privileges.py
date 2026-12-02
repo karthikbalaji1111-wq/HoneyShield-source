@@ -52,6 +52,12 @@ MUTABLE_TABLES: frozenset[str] = frozenset({
     "ip_intel_datasets",
     # One row per tenant per week: the weekly report's send marker and delivery record.
     "weekly_reports",
+    # Single sign-on and provisioning: used SAML assertion IDs (until they expire), SCIM tokens,
+    # groups and memberships.
+    "saml_assertions_seen",
+    "scim_configs",
+    "scim_groups",
+    "scim_group_members",
 })
 
 # Read-only for the runtime (readiness compares the revision).

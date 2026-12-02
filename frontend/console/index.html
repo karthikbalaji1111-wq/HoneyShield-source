@@ -79,7 +79,8 @@
         </form>
         <div id="sso-row" class="stack" hidden>
           <div class="divider"><span>or</span></div>
-          <a id="sso-button" class="button secondary block" href="/auth/oidc/login">Sign in with SSO</a>
+          <a id="sso-button" class="button secondary block" href="/auth/oidc/login" hidden>Sign in with SSO</a>
+          <a id="saml-button" class="button secondary block" href="/auth/saml/login" hidden>Sign in with SSO</a>
         </div>
         <button id="forgot-link" class="link" type="button">Forgot your password?</button>
       </div>
@@ -405,6 +406,29 @@
           <input name="reason" class="grow" minlength="10" maxlength="1000" required placeholder="Reason (audited), e.g. lost phone, identity verified" aria-label="Reason">
           <button type="submit" class="danger">Reset MFA</button>
         </form>
+      </div>
+      <div class="panel" id="scim-panel" hidden>
+        <div class="panel-head"><h2>Directory sync (SCIM)</h2><span id="scim-state"></span></div>
+        <p class="panel-text">Let your identity provider (Okta, Microsoft Entra ID and others) add, update and deactivate
+          the people in this tenant. Give it the SCIM base URL and a token from here. The token is shown once and
+          stored only as a hash; creating a new one stops the old one at once.</p>
+        <div class="panel-body stack">
+          <label data-sysadmin>Tenant <select id="scim-tenant" aria-label="Tenant for directory sync"></select></label>
+          <p id="scim-details"></p>
+          <div class="row-actions-left">
+            <button id="scim-token" type="button" class="secondary">Create token</button>
+            <button id="scim-off" type="button" class="danger" hidden>Turn off</button>
+          </div>
+          <div id="scim-secret" class="callout warn" hidden></div>
+          <form method="post" id="scim-group-form" class="stack subsection" hidden>
+            <label>Admin group <span class="hint">(optional)</span>
+              <input name="admin_group" maxlength="255" autocomplete="off" spellcheck="false" placeholder="e.g. HoneyShield Admins"></label>
+            <p class="hint">People in the group with this name in your identity provider become tenant admins; everyone
+              else it provisions is a tenant user. Leave it empty and provisioning never changes roles. Admins still
+              need two-factor authentication, from HoneyShield or asserted by single sign-on.</p>
+            <div><button type="submit" class="secondary">Save admin group</button></div>
+          </form>
+        </div>
       </div>
       <div class="panel" id="pw-reset-panel" hidden>
         <div class="panel-head"><h2>Password reset link</h2></div>

@@ -90,7 +90,8 @@ Chart: `deploy/helm/honeyshield`. It runs:
    so client IPs (evidence) are preserved. Run the verifier.
 
 Non-secret settings (SMTP host, OIDC issuer, MFA roles and so on) go in `backend.extraEnv`.
-Setting `backend.extraEnv.OIDC_ISSUER` also opens HTTPS egress for the API, which SSO needs.
+Setting `backend.extraEnv.OIDC_ISSUER` or `backend.extraEnv.SAML_IDP_METADATA_URL` also opens HTTPS
+egress for the API, which SSO needs (docs/sso.md).
 Retention needs `s3.bucket`, because in Kubernetes archives go only to S3 Object Lock; the chart
 refuses otherwise.
 

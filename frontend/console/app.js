@@ -728,7 +728,73 @@ async function loadUsers() {
   const others = users.filter((u) => u.is_active && !(state.me && u.id === state.me.id));
   $("#pw-reset-form [name=user_id]").replaceChildren(...others.map((u) => el("option", { value: String(u.id) }, u.email)));
   $("#pw-reset-panel").hidden = !others.length;
+  await loadScim().catch(() => { $("#scim-panel").hidden = true; });
 }
+
+// ------------------------------------------------------------------ directory sync (SCIM)
+async function scimTenantId() {
+  if (!isSysAdmin()) return null;
+  const sel = $("#scim-tenant");
+  if (!sel.options.length) {
+    const active = (await allTenants()).filter((t) => t.is_active);
+    sel.replaceChildren(...active.map((t) => el("option", { value: String(t.id) }, `${t.name} · ${t.slug}`)));
+    sel.onchange = () => { $("#scim-secret").hidden = true; loadScim().catch(() => {}); };
+  }
+  return sel.value || null;
+}
+
+function scimPath(path) {
+  const tid = $("#scim-tenant").value;
+  return isSysAdmin() && tid ? `${path}?tenant_id=${encodeURIComponent(tid)}` : path;
+}
+
+async function loadScim() {
+  const panel = $("#scim-panel");
+  if (!isAdmin()) { panel.hidden = true; return; }
+  const tid = await scimTenantId();
+  if (isSysAdmin() && !tid) { panel.hidden = true; return; }
+  const cfg = await api("GET", scimPath("/api/v1/scim"));
+  panel.hidden = false;
+  $("#scim-state").replaceChildren(badge(cfg.enabled ? "On" : "Off", cfg.enabled ? "ok" : ""));
+  $("#scim-details").replaceChildren(
+    "SCIM base URL: ", el("code", {}, cfg.base_url),
+    ...(cfg.enabled ? [". Token ends in ", el("code", {}, cfg.token_hint), "; last used ",
+                       cfg.last_used_at ? fmtTime(cfg.last_used_at) : "never", "."]
+      : [". No token yet."]));
+  $("#scim-token").textContent = cfg.enabled ? "Replace token" : "Create token";
+  $("#scim-off").hidden = !cfg.enabled;
+  const form = $("#scim-group-form");
+  form.hidden = !cfg.enabled;
+  form.elements.admin_group.value = cfg.admin_group || "";
+}
+
+$("#scim-token").addEventListener("click", async () => {
+  if ($("#scim-token").textContent.startsWith("Replace")
+      && !confirm("Replace the SCIM token? The current one stops working at once; update it in your identity provider.")) return;
+  try {
+    const r = await api("POST", scimPath("/api/v1/scim/token"));
+    const box = $("#scim-secret");
+    box.replaceChildren(
+      el("strong", {}, "SCIM token (shown once). In your identity provider, use it as the bearer token, with this base URL:"),
+      el("pre", { class: "mono" }, `${r.base_url}\n${r.token}`));
+    box.hidden = false;
+    await loadScim();
+  } catch {}
+});
+
+$("#scim-off").addEventListener("click", async () => {
+  if (!confirm("Turn directory sync off? The token stops working. Accounts it created stay as they are.")) return;
+  try { await api("DELETE", scimPath("/api/v1/scim")); $("#scim-secret").hidden = true; status("Directory sync is off."); await loadScim(); } catch {}
+});
+
+$("#scim-group-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const r = await api("PUT", scimPath("/api/v1/scim"), { admin_group: new FormData(e.target).get("admin_group") || null });
+    status(r.admin_group ? `Members of "${r.admin_group}" are tenant admins.` : "Provisioning no longer changes roles.");
+    await loadUsers();
+  } catch {}
+});
 
 // Only system admins may create system admins; a system admin has no tenant. Recomputed whenever the
 // form opens, resets or the role changes (a reset does not fire "change").
@@ -1633,6 +1699,9 @@ const AUDIT_TYPES = [
     ROLE_CHANGED: "Role changed", API_KEY_CREATED: "API key created", API_KEY_REVOKED: "API key revoked",
     WEEKLY_REPORT_PREFERENCE_CHANGED: "Weekly report turned on or off",
     SYSTEM_ADMIN_BOOTSTRAPPED: "First system admin created" }],
+  ["Directory sync (SCIM)", { SCIM_TOKEN_CREATED: "SCIM token created or replaced", SCIM_TOKEN_REVOKED: "SCIM turned off",
+    SCIM_SETTINGS_CHANGED: "SCIM admin group changed", SCIM_GROUP_CREATED: "Group pushed by the IdP",
+    SCIM_GROUP_UPDATED: "Group changed by the IdP", SCIM_GROUP_DELETED: "Group deleted by the IdP" }],
   ["Decoys and events", { PROJECT_CREATED: "Project created", PROJECT_DELETED: "Project deleted",
     HONEY_TOKEN_CREATED: "Decoy created", HONEY_TOKEN_GENERATED: "Decoy generated", HONEY_TOKEN_ROTATED: "Decoy rotated",
     HONEY_TOKEN_FILE_DOWNLOADED: "Decoy downloaded as a file",
@@ -1905,13 +1974,17 @@ const SSO_ERRORS = {
 };
 
 async function offerSso() {
-  try {
-    const cfg = await fetch("/auth/oidc/config", { credentials: "omit", cache: "no-store" }).then((r) => r.json());
-    if (cfg.enabled) {
-      $("#sso-button").textContent = `Sign in with ${cfg.display_name || "SSO"}`;
-      $("#sso-row").hidden = false;
-    }
-  } catch {}
+  // OpenID Connect and SAML can both be configured; each enabled one gets its own button.
+  for (const [path, button] of [["/auth/oidc/config", "#sso-button"], ["/auth/saml/config", "#saml-button"]]) {
+    try {
+      const cfg = await fetch(path, { credentials: "omit", cache: "no-store" }).then((r) => r.json());
+      if (cfg.enabled) {
+        $(button).textContent = `Sign in with ${cfg.display_name || "SSO"}`;
+        $(button).hidden = false;
+        $("#sso-row").hidden = false;
+      }
+    } catch {}
+  }
 }
 
 async function finishSso() {

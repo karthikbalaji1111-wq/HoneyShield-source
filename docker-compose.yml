@@ -55,6 +55,17 @@ x-app-env: &app-env
   OIDC_REQUIRE_EMAIL_VERIFIED: ${OIDC_REQUIRE_EMAIL_VERIFIED:-true}
   OIDC_MFA: ${OIDC_MFA:-amr_claim}
   OIDC_CA_FILE: ${OIDC_CA_FILE:-}  # only for an IdP with a private CA (mount the file)
+  # Single sign-on (SAML 2.0). Unset metadata: SAML off. See docs/sso.md.
+  SAML_IDP_METADATA_URL: ${SAML_IDP_METADATA_URL:-}
+  SAML_IDP_METADATA_FILE: ${SAML_IDP_METADATA_FILE:-}  # mount the IdP's metadata XML instead of a URL
+  SAML_ACS_URL: ${SAML_ACS_URL:-}
+  SAML_SP_ENTITY_ID: ${SAML_SP_ENTITY_ID:-}
+  SAML_DISPLAY_NAME: ${SAML_DISPLAY_NAME:-Single sign-on}
+  SAML_EMAIL_ATTRIBUTE: ${SAML_EMAIL_ATTRIBUTE:-}
+  SAML_MFA: ${SAML_MFA:-authn_context}
+  SAML_CA_FILE: ${SAML_CA_FILE:-}
+  # SCIM provisioning: with CONTROL_PLANE_ALLOWED_CIDRS set, the IdP's provisioning addresses. See docs/sso.md.
+  SCIM_ALLOWED_CIDRS: ${SCIM_ALLOWED_CIDRS:-}
   # Shared rate limits + live-stream fan-out across backend replicas.
   REDIS_URL: redis://:${REDIS_PASSWORD:?Provide REDIS_PASSWORD (openssl rand -hex 32)}@redis:6379/0
   ENFORCE_DB_LEAST_PRIVILEGE: ${ENFORCE_DB_LEAST_PRIVILEGE:-true}

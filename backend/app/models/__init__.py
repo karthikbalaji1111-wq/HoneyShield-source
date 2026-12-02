@@ -14,7 +14,8 @@ from app.models.ip_intel import IpIntelDataset
 from app.models.mail_outbox import MailOutbox
 from app.models.passkey import PasskeyChallenge, PasskeyCredential
 from app.models.project import Project
-from app.models.sso import SsoLoginCode
+from app.models.scim import ScimConfig, ScimGroup, ScimGroupMember
+from app.models.sso import SamlAssertionSeen, SsoLoginCode
 from app.models.system_status import SystemStatus
 from app.models.tenant import Tenant, TenantDailyEventCount, TenantEventCount
 from app.models.user import User
@@ -42,6 +43,10 @@ __all__ = [
     "PasskeyChallenge",
     "PasskeyCredential",
     "Project",
+    "SamlAssertionSeen",
+    "ScimConfig",
+    "ScimGroup",
+    "ScimGroupMember",
     "SsoLoginCode",
     "SystemStatus",
     "Tenant",

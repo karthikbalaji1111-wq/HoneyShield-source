@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.api.v1.alerting import router as alerting_router
 from app.api.v1.api_keys import router as api_key_router
+from app.api.v1.scim_config import router as scim_config_router
 from app.api.v1.audit_logs import router as audit_log_router
 from app.api.v1.detection_events import router as detection_event_router
 from app.api.v1.events_stream import router as events_stream_router
@@ -33,5 +34,6 @@ api_router.include_router(alerting_router)
 api_router.include_router(evidence_router)
 api_router.include_router(audit_log_router)
 api_router.include_router(api_key_router)
+api_router.include_router(scim_config_router)
 api_router.include_router(system_router)
 api_router.include_router(reports_router)

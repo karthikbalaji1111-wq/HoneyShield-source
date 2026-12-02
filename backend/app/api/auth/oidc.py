@@ -104,7 +104,7 @@ def callback(request: Request, session: SessionDependency, code: str = "", state
 @router.post("/exchange", response_model=TokenResponse, summary="Exchange the one-time SSO code for a session")
 def exchange(body: OidcExchange, request: Request, session: SessionDependency) -> TokenResponse:
     s = get_settings()
-    if not s.oidc_enabled:
+    if not (s.oidc_enabled or s.saml_enabled):  # SAML sign-in hands over through the same code
         raise HTTPException(status_code=404, detail="Not Found")
     allowed, retry = login_limiter.check_and_increment(f"sso-exchange:{_source(request)}", 10,
                                                        s.login_global_attempts_per_minute, window_seconds=60)
